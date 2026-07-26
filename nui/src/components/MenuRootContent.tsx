@@ -1,8 +1,7 @@
 import React from 'react';
-import { Box, Collapse, styled, Typography, useTheme } from '@mui/material';
+import { Box, Collapse, styled } from '@mui/material';
 import { txAdminMenuPage, usePageValue } from '@nui/src/state/page.state';
 import { MainPageList } from '@nui/src/components/MainPage/MainPageList';
-import { useServerCtxValue } from '@nui/src/state/server.state';
 import { useDebounce } from '@nui/src/hooks/useDebouce';
 
 const StyledRoot = styled(Box)(({ theme }) => ({
@@ -22,23 +21,13 @@ const StyledRoot = styled(Box)(({ theme }) => ({
     userSelect: 'none',
 }));
 
-const HeaderRow = styled(Box)(({ theme }) => ({
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 24,
-    borderBottom: `1px solid ${theme.tokens.border}`,
-}));
-
 /**
- * The menu card: slim wordmark header + Main page list. Fuses flush under
- * PageTabs (see MenuRoot) into one continuous panel. Only shown on the Main
- * page.
+ * The menu card: Main page list. Fuses flush under PageTabs (see MenuRoot)
+ * into one continuous panel. Only shown on the Main page. Wordmark/version
+ * live in the standalone banner above the tabs instead of here.
  */
 export const MenuRootContent: React.FC = React.memo(() => {
-    const serverCtx = useServerCtxValue();
     const curPage = usePageValue();
-    const theme = useTheme();
 
     // Hack to prevent collapse transition from breaking
     // In some cases, i.e, when setting target player from playerModal
@@ -48,28 +37,7 @@ export const MenuRootContent: React.FC = React.memo(() => {
 
     return (
         <Collapse in={debouncedCurPage === txAdminMenuPage.Main} mountOnEnter>
-            <StyledRoot px={1.75} pt={1.5} pb={1.25}>
-                <HeaderRow mb={1} pb={1}>
-                    <img
-                        src="images/sxPanel.png"
-                        alt="sxPanel"
-                        style={{ height: 16, width: 'auto', display: 'block' }}
-                    />
-                    <Typography
-                        style={{
-                            fontWeight: 600,
-                            fontSize: 10,
-                            lineHeight: 1,
-                            color: theme.tokens.textMuted,
-                            backgroundColor: theme.tokens.surfaceRaised,
-                            border: `1px solid ${theme.tokens.border}`,
-                            borderRadius: theme.tokens.radiusPill,
-                            padding: '3px 8px',
-                        }}
-                    >
-                        v{serverCtx.sxPanelVersion}
-                    </Typography>
-                </HeaderRow>
+            <StyledRoot px={1.75} pt={1.25} pb={1.25}>
                 <MainPageList />
             </StyledRoot>
         </Collapse>
