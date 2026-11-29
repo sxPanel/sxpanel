@@ -14,7 +14,13 @@ import {
     getConfigDefaults,
 } from './configParser';
 import { ListOf } from './schema/utils';
-import { CCLOG_VERSION, ConfigChangelogEntry, ConfigChangelogFileSchema, truncateConfigChangelog } from './changelog';
+import {
+    CCLOG_VERSION,
+    ConfigChangelogEntry,
+    ConfigChangelogFileSchema,
+    appendConfigChangelog,
+    truncateConfigChangelog,
+} from './changelog';
 import { UpdateConfigKeySet } from './utils';
 import { CONFIG_VERSION } from './consts';
 import { getConfigChangeLogActionDefinition } from '@shared/systemLogTypes';
@@ -154,8 +160,6 @@ export default class ConfigStore /*does not extend TxModuleBase*/ {
     /**
      * Returns the changelog
      * TODO: add filters to be used in pages like ban templates
-     * TODO: increase CCLOG_SIZE_LIMIT to a few hundred
-     * TODO: increase CCLOG_RETENTION to a year, or deprecate it in favor of a full log
      */
     public getChangelog() {
         return structuredClone(this.changelog);
@@ -193,7 +197,7 @@ export default class ConfigStore /*does not extend TxModuleBase*/ {
 
     /**
      * Logs changes to logger and changelog file
-     * FIXME: ignore banlist.templates? or join consequent changes?
+     * NOTE: consecutive saves by the same admin are merged (see appendConfigChangelog)
      */
     private logChanges(author: string, keysUpdated: string[]) {
         if (!keysUpdated.length) return;
@@ -209,12 +213,11 @@ export default class ConfigStore /*does not extend TxModuleBase*/ {
             });
         }
 
-        this.changelog.push({
+        this.changelog = appendConfigChangelog(this.changelog, {
             author,
             ts: Date.now(),
             keys: keysUpdated,
         });
-        this.changelog = truncateConfigChangelog(this.changelog);
         setImmediate(async () => {
             try {
                 const json = JSON.stringify({
