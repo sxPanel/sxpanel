@@ -183,9 +183,19 @@ AddEventHandler('explosionEvent', function(source, ev)
 end)
 
 -- An internal server handler, this is NOT exposed to the client
+-- Strips the chat (^1) and HUD (~r~, ~HUD_COLOUR_RED~) codes, like cleanPlayerName does in the panel
+local function stripNameFormatting(name)
+    local out = name:gsub('%^%d', '')
+    out = out:gsub('~HUD_[%w_]+~', ''):gsub('~HC_[%w_]+~', '')
+    out = out:gsub('~bold~', ''):gsub('~italic~', ''):gsub('~ws~', ''):gsub('~nrt~', '')
+    out = out:gsub('~%a~', '')
+    if out:match('^%s*$') then return name end
+    return out
+end
+
 local function getLogPlayerName(src)
     if type(src) == 'number' then
-        local name = sub(GetPlayerName(src) or 'unknown', 1, 75)
+        local name = stripNameFormatting(sub(GetPlayerName(src) or 'unknown', 1, 75))
         return '[#' .. src .. '] ' .. name
     else
         return '[??] ' .. (src or 'unknown')

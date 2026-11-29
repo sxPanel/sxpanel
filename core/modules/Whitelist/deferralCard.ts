@@ -1,4 +1,5 @@
 import xssInstancer from '@lib/xss';
+import cleanPlayerName from '@shared/cleanPlayerName';
 import type { DeferralScenarioId } from '@shared/deferralCardTypes';
 import {
     DEFAULT_DEFERRAL_CARDS_CONFIG,
@@ -120,7 +121,11 @@ export function getDeferralScenarioTemplate(scenario: string): DeferralCardTempl
 export { buildDeferralCardHtml };
 export const buildDeferralCard = buildDeferralCardHtml;
 
-export async function renderDeferralCard(input: RenderDeferralCardInput): Promise<string> {
+export async function renderDeferralCard(rawInput: RenderDeferralCardInput): Promise<string> {
+    //Callers pass the name as the player connected with it, so strip color/format codes like ^1 and ~r~
+    const input: RenderDeferralCardInput = rawInput.playerName
+        ? { ...rawInput, playerName: cleanPlayerName(rawInput.playerName).displayName }
+        : rawInput;
     const config = getDeferralCardsConfig();
     const template = syncLegacyFieldsFromLayout(getDeferralScenarioTemplate(input.scenario));
     const guildName = input.guildName ?? txCore.discordBot.guildName ?? '';

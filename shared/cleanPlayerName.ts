@@ -92,19 +92,17 @@ const hexInvalidString = (str: string, limit = 35) => {
 };
 
 /**
- * Checks if a character is an emoji using the native RGI_Emoji regex property.
- * Uses the 'v' flag (Node 22+ / Chrome 112+) when available, otherwise falls back
- * to the 'u' flag with Extended_Pictographic (Chrome 103+).
+ * Checks if a single codepoint is an emoji (or an emoji base like ❤ or 🏳).
+ * NOTE: RGI_Emoji is the wrong test here: it matches whole sequences, so bases that are only
+ *  emoji together with their 0xFE0F (❤️, 🏳️) failed it, and their variation selector was then
+ *  treated as an invisible char, eating the following space or ZWJ.
  */
-let emojiRegex: RegExp;
-try {
-    emojiRegex = new RegExp('^\\p{RGI_Emoji}$', 'v');
-} catch {
-    emojiRegex = new RegExp('^\\p{Extended_Pictographic}$', 'u');
-}
-const isEmoji = (char: string) => {
-    return emojiRegex.test(char);
+const emojiRegex = /^\p{Extended_Pictographic}$/u;
+const isEmoji = (char: string | undefined) => {
+    return !!char && emojiRegex.test(char);
 };
+const isVariationSelectorCodePoint = (codePoint: number) => codePoint === 0xfe0e || codePoint === 0xfe0f;
+const ZWJ = 0x200d;
 
 /**
  * Objectives:
@@ -142,9 +140,14 @@ const cleanTrimCodePoints = (str: string, lenLimit = 36) => {
         let isCurrentPending = false;
         if (isCharInvible) {
             //if it's 0xFE0E/0xFE0F and the previous char is an emoji, don't hold it back
-            const isVariationSelector =
-                (currCharCodePoint === 0xfe0e || currCharCodePoint === 0xfe0f) && isEmoji(lastChar);
-            if (!isVariationSelector) {
+            const isVariationSelector = isVariationSelectorCodePoint(currCharCodePoint) && isEmoji(lastChar);
+            //a ZWJ between two emojis is part of the sequence (👨‍👩‍👧, 🏳️‍🌈), so don't hold it back either
+            const lastCodePoint = lastChar.codePointAt(0) ?? 0;
+            const isEmojiJoiner =
+                currCharCodePoint === ZWJ &&
+                (isEmoji(lastChar) || isVariationSelectorCodePoint(lastCodePoint)) &&
+                isEmoji(chars[i + 1]);
+            if (!isVariationSelector && !isEmojiJoiner) {
                 //keep only the first pending
                 if (!pendingInvisibleChar) {
                     pendingInvisibleChar = currChar;
