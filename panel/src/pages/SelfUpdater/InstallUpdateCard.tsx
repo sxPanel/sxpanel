@@ -37,12 +37,15 @@ const minutesUntilTime = (hhmm: string) => {
     return Math.max(1, Math.round((target.getTime() - now.getTime()) / 60_000));
 };
 
+//The panel locale uses `<key>_one` / `<key>_other` instead of a plural syntax
+const plural = (t: TFn, key: string, count: number) => t(`${key}_${count === 1 ? 'one' : 'other'}`, { count });
+
 const formatClock = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 const formatRelative = (t: TFn, msLeft: number) => {
     if (msLeft <= 0) return t('panel.panel_update.relative_now');
     const mins = Math.ceil(msLeft / 60_000);
-    if (mins < 60) return t('panel.panel_update.relative_minutes', { smart_count: mins });
+    if (mins < 60) return plural(t, 'panel.panel_update.relative_minutes', mins);
     return t('panel.panel_update.relative_hours', { hours: Math.floor(mins / 60), minutes: mins % 60 });
 };
 
@@ -50,8 +53,8 @@ const presetLabel = (t: TFn, preset: SchedulePreset) => {
     if (preset === 'custom') return t('panel.panel_update.preset_custom');
     const mins = parseInt(preset, 10);
     return mins >= 60
-        ? t('panel.panel_update.preset_hours', { smart_count: mins / 60 })
-        : t('panel.panel_update.preset_minutes', { smart_count: mins });
+        ? plural(t, 'panel.panel_update.preset_hours', mins / 60)
+        : plural(t, 'panel.panel_update.preset_minutes', mins);
 };
 
 const useNow = (intervalMs: number) => {

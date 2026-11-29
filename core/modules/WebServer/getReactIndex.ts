@@ -399,6 +399,7 @@ export default async function getReactIndex(ctx: CtxWithVars | AuthedCtx) {
         fxsIsGen9: txEnv.fxsIsGen9,
         txaVersion: txEnv.txaVersion,
         txaOutdated: txCore.updateChecker.txaUpdateData,
+        panelLastUpdate: txCore.selfUpdater.recentUpdate,
         serverTimezone,
         isWindows: txEnv.isWindows,
         isWebInterface: ctx.txVars.isWebInterface,

@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import useWarningBar from '@/hooks/useWarningBar';
 import { cn } from '@/lib/utils';
-import { BellOffIcon, CloudOffIcon, DownloadCloudIcon, ExternalLinkIcon } from 'lucide-react';
+import { BellOffIcon, CheckCircle2Icon, CloudOffIcon, DownloadCloudIcon, ExternalLinkIcon, XIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DiscordIcon } from '@/components/icons/discord-icon';
 import { useLocale } from '@/hooks/locale';
@@ -130,6 +130,74 @@ function InnerWarningBar({
     );
 }
 
+const UPDATED_DISMISS_KEY = 'sxPanelUpdatedNoticeDismissed';
+
+const readDismissedUpdate = () => {
+    try {
+        return localStorage.getItem(UPDATED_DISMISS_KEY);
+    } catch {
+        return null;
+    }
+};
+
+/**
+ * Info bar shown for a day after sxPanel was updated (or rolled back), until dismissed.
+ */
+function PanelUpdatedBar({ canManageUpdates }: { canManageUpdates: boolean }) {
+    const { t } = useLocale();
+    const lastUpdate = window.txConsts.panelLastUpdate;
+    const noticeId = lastUpdate ? `${lastUpdate.to}:${lastUpdate.ts}` : '';
+    const [dismissedId, setDismissedId] = useState(readDismissedUpdate);
+    if (!lastUpdate || dismissedId === noticeId) return null;
+
+    const dismiss = () => {
+        try {
+            localStorage.setItem(UPDATED_DISMISS_KEY, noticeId);
+        } catch {
+            //storage unavailable, just hide it for this page load
+        }
+        setDismissedId(noticeId);
+    };
+
+    return (
+        <div className="top-navbarvh fixed z-40 flex w-full justify-center">
+            <div className="bg-success text-success-foreground flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 p-2 shadow-xl sm:w-lg sm:rounded-b-md">
+                <span className="text-sm font-medium">
+                    <CheckCircle2Icon className="-mt-0.5 mr-1 inline size-4" />
+                    {lastUpdate.isRollback
+                        ? t('panel.shell.warning_bar.panel_rolled_back_title', { version: lastUpdate.to })
+                        : t('panel.shell.warning_bar.panel_updated_title', { version: lastUpdate.to })}
+                </span>
+                <span className="flex items-center gap-2">
+                    {canManageUpdates && (
+                        <Button
+                            size="xs"
+                            variant="outline"
+                            className="border-current hover:bg-white/10"
+                            onClick={() => {
+                                dismiss();
+                                navigate('/system/panel-update');
+                            }}
+                            title={t('panel.shell.warning_bar.panel_updated_desc')}
+                        >
+                            {t('panel.shell.warning_bar.panel_updated_details')}
+                        </Button>
+                    )}
+                    <Button
+                        size="xs"
+                        variant="outline"
+                        className="border-current hover:bg-white/10"
+                        onClick={dismiss}
+                        aria-label={t('panel.shell.warning_bar.dismiss')}
+                    >
+                        <XIcon className="size-3.5" />
+                    </Button>
+                </span>
+            </div>
+        </div>
+    );
+}
+
 export default function WarningBar() {
     const { t } = useLocale();
     const { offlineWarning, txUpdateData, fxUpdateData } = useWarningBar();
@@ -207,6 +275,6 @@ export default function WarningBar() {
             />
         );
     } else {
-        return null;
+        return <PanelUpdatedBar canManageUpdates={canManageUpdates} />;
     }
 }

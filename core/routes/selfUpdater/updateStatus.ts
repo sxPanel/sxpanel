@@ -2,6 +2,7 @@ const modulename = 'WebServer:SelfUpdateStatus';
 import { AuthedCtx } from '@modules/WebServer/ctxTypes';
 import { txEnv } from '@core/globalData';
 import type { PanelUpdateListResp } from '@shared/otherTypes';
+import { getUpdateHealth } from '@modules/SelfUpdater/postUpdate';
 
 /**
  * Checks for the latest sxPanel release and returns it alongside the current updater status.
@@ -23,6 +24,8 @@ export default async function SelfUpdateStatus(ctx: AuthedCtx) {
         previousVersion: txCore.selfUpdater.previousVersion,
         restartPlan: txCore.selfUpdater.plan,
         isWindows: txEnv.isWindows,
+        lastUpdate: txCore.selfUpdater.recentUpdate,
+        health: getUpdateHealth(),
     };
     return ctx.send(resp);
 }

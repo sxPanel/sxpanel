@@ -102,6 +102,21 @@ export type PanelUpdateApplyReq = {
     delayMinutes?: number;
 };
 
+/** A version change detected at boot (update or rollback). */
+export type PanelLastUpdate = {
+    from: string;
+    to: string;
+    ts: number;
+    isRollback: boolean;
+};
+
+/** Post-update checklist shown on the Panel Update page. */
+export type PanelUpdateHealth = {
+    panel: 'online';
+    gameServer: 'online' | 'partial' | 'offline' | 'stopped';
+    discordBot: 'ready' | 'starting' | 'error' | 'disabled';
+};
+
 export type PanelUpdateListResp = {
     currentVersion: string;
     latestRelease?: PanelReleaseInfo;
@@ -114,6 +129,9 @@ export type PanelUpdateListResp = {
     previousVersion?: string;
     restartPlan: PanelUpdateRestartPlan;
     isWindows: boolean;
+    /** Set for 24h after an update or rollback was installed. */
+    lastUpdate?: PanelLastUpdate;
+    health: PanelUpdateHealth;
 };
 
 export type ThemeType = {
@@ -151,6 +169,8 @@ export type InjectedTxConsts = {
     fxsIsGen9: boolean;
     txaVersion: string;
     txaOutdated: UpdateDataType;
+    /** Set for 24h after an sxPanel update or rollback was installed. */
+    panelLastUpdate?: PanelLastUpdate;
 
     serverTimezone: string;
     isWindows: boolean;

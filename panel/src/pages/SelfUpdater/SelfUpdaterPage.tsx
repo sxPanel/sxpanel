@@ -23,6 +23,7 @@ import type { PanelUpdateApplyReq, PanelUpdateListResp } from '@shared/otherType
 import type { ApiToastResp } from '@shared/genericApiTypes';
 import { emsg } from '@shared/emsg';
 import InstallUpdateCard from './InstallUpdateCard';
+import LastUpdateCard from './LastUpdateCard';
 
 type TFn = ReturnType<typeof useLocale>['t'];
 
@@ -214,7 +215,7 @@ function ReleaseNotes({ notes, publishedAt }: { notes?: string; publishedAt?: st
     );
 }
 
-function AvailableUpdateCard({
+export function AvailableUpdateCard({
     data,
     isBusy,
     onDownload,
@@ -296,7 +297,7 @@ function AvailableUpdateCard({
     );
 }
 
-function RollbackCard({
+export function RollbackCard({
     previousVersion,
     disabled,
     onRollback,
@@ -482,6 +483,8 @@ export default function SelfUpdaterPage() {
                 isRefreshing={isRefreshing}
                 onRefresh={handleManualRefresh}
             />
+
+            {data.lastUpdate && <LastUpdateCard lastUpdate={data.lastUpdate} health={data.health} />}
 
             <StatusSection data={data} onReset={handleReset} />
 

@@ -17,9 +17,11 @@ import quitProcess from '@lib/quitProcess';
 import type {
     FxUpdateStatus,
     PanelReleaseInfo,
+    PanelLastUpdate,
     PanelUpdateApplyMode,
     PanelUpdateRestartPlan,
 } from '@shared/otherTypes';
+import { announceUpdateOnDiscord, detectVersionChange, getRecentUpdate } from './postUpdate';
 const console = consoleFactory(modulename);
 const pipeline = promisify(stream.pipeline);
 
@@ -83,6 +85,7 @@ export default class SelfUpdater {
     //(next to it, in citizen/) so FXServer never picks it up as a resource.
     private readonly previousDir: string;
     private readonly previousVersionPath: string;
+    private readonly lastUpdate?: PanelLastUpdate;
 
     constructor() {
         const parentDir = path.dirname(txEnv.txaPath);
@@ -96,6 +99,19 @@ export default class SelfUpdater {
         this.previousVersionPath = path.join(path.dirname(parentDir), 'sxpanel_previous_version.txt');
         this.loadPersistedState();
         this.loadPersistedFailureStatus();
+
+        const versionChange = detectVersionChange();
+        this.lastUpdate = versionChange.lastUpdate;
+        if (versionChange.isNew && versionChange.lastUpdate) {
+            announceUpdateOnDiscord(versionChange.lastUpdate);
+        }
+    }
+
+    /**
+     * The update or rollback installed in the last 24h, if any.
+     */
+    get recentUpdate(): PanelLastUpdate | undefined {
+        return getRecentUpdate(this.lastUpdate);
     }
 
     get status(): FxUpdateStatus {
