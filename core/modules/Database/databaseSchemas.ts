@@ -76,7 +76,7 @@ export const DatabaseWhitelistApplicationSchema = z.object({
     license: z.string().min(1),
     status: WhitelistApplicationStatusSchema,
     workflowId: z.string().min(1),
-    answers: z.record(z.string()).optional(),
+    answers: z.record(z.string(), z.string()).optional(),
     playerDisplayName: z.string(),
     playerPureName: z.string(),
     discordTag: z.string().optional(),
@@ -96,7 +96,7 @@ export const DatabaseWhitelistEventSchema = z.object({
     applicationId: z.string().optional(),
     identifier: z.string().optional(),
     adminName: z.string().optional(),
-    meta: z.record(z.unknown()).optional(),
+    meta: z.record(z.string(), z.unknown()).optional(),
 });
 
 /** @deprecated v8 compat */

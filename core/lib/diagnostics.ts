@@ -167,7 +167,7 @@ export const getProcessesData = async () => {
             }
         } else {
             // Linux/macOS: use systeminformation via pidUsageTree
-            const processes = await pidUsageTree(txProcessId);
+            const processes: Record<string, any> = await pidUsageTree(txProcessId);
 
             //NOTE: Cleaning invalid processes that might show up in Linux
             Object.keys(processes).forEach((pid) => {

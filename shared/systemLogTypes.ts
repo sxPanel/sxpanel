@@ -582,6 +582,12 @@ export const systemLogActionDefinitions = [
         description: 'Remove the current ticket claim.',
     },
     {
+        id: 'whitelist.bulk.import',
+        category: 'action',
+        label: 'Bulk Import Whitelist',
+        description: 'Import many whitelist approval entries at once.',
+    },
+    {
         id: 'whitelist.approval.add',
         category: 'action',
         label: 'Add Whitelist Approval',

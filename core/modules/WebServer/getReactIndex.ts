@@ -331,7 +331,7 @@ const buildFaviconLinkTag = (iconDataUrl: string | undefined, iconFilename: stri
 const sanitizeCssToken = (value: string) => value.replace(/[^A-Za-z0-9_-]/g, '');
 
 //NOTE: not cached - customThemes can change at runtime via the settings API
-const getCustomThemesCss = (customThemes: ThemeType[]): string | null => {
+const getCustomThemesCss = (customThemes: readonly Readonly<ThemeType>[]): string | null => {
     if (!customThemes.length) return null;
     const cssThemes = [];
     for (const theme of customThemes) {

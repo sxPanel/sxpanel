@@ -1,4 +1,4 @@
-import type { AuthedAdmin } from '@modules/AdminStore/adminClasses';
+import type { StoredAdmin } from '@modules/AdminStore/adminClasses';
 
 export type AdminAccessDeniedReason = 'temp_password_change_required' | 'two_factor_required';
 
@@ -26,7 +26,7 @@ const isAllowedPath = (path: string, allowed: Set<string>) => allowed.has(path);
 /**
  * Whether the admin is blocked from normal panel/NUI usage (temp password or missing required 2FA).
  */
-export const getAdminAccessBlockReason = (admin: AuthedAdmin): AdminAccessDeniedReason | null => {
+export const getAdminAccessBlockReason = (admin: StoredAdmin): AdminAccessDeniedReason | null => {
     if (admin.isTempPassword) return 'temp_password_change_required';
     if (txConfig.general.requireAdminTwoFactor && !admin.totpEnabled) {
         return 'two_factor_required';
@@ -37,7 +37,7 @@ export const getAdminAccessBlockReason = (admin: AuthedAdmin): AdminAccessDenied
 /**
  * Returns an access denial when the admin must change a temp password or enable 2FA before using the panel/NUI.
  */
-export const getAdminAccessDenial = (admin: AuthedAdmin, path: string): AdminAccessDenied | null => {
+export const getAdminAccessDenial = (admin: StoredAdmin, path: string): AdminAccessDenied | null => {
     const blockReason = getAdminAccessBlockReason(admin);
     if (!blockReason) return null;
 

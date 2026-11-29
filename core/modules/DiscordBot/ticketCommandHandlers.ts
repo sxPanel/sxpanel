@@ -75,8 +75,9 @@ export const buildTicketCommandSummaryReply = (
 
     return buildSuccessResponse({
         reply: {
-            flags: EPHEMERAL_MESSAGE_FLAG,
             ...messagePayload,
+            //NOTE: keep the payload's Components V2 flag, the spread used to drop the ephemeral one
+            flags: (messagePayload.flags ?? 0) | EPHEMERAL_MESSAGE_FLAG,
         },
         messagePayload,
     });

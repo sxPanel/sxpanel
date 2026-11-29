@@ -81,7 +81,7 @@ export default class FxScheduler {
     handleConfigUpdate(updatedConfigs: UpdateConfigKeySet) {
         this.nextSkip = false;
         this.nextTempSchedule = false;
-        if (updatedConfigs.has('restarter.intervalHours')) {
+        if (updatedConfigs.hasMatch('restarter.intervalHours')) {
             this.intervalAnchorTs = Date.now();
         }
         this.checkSchedule();

@@ -143,7 +143,7 @@ describe('resource shared helpers', () => {
             const nestedPath = path.join(tempResourcesRoot, '[esx]', 'es_extended');
             await mkdir(nestedPath, { recursive: true });
 
-            txConfig.server.dataPath = serverDataPath;
+            (txConfig as any).server.dataPath = serverDataPath;
 
             const result = await findResourceDownloadPathOnDisk('es_extended');
             expect(result).toBe(path.resolve(nestedPath));

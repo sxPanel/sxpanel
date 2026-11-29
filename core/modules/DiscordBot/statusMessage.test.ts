@@ -120,7 +120,7 @@ suite('generatePlayerListMessage', () => {
         };
 
         expect(payload.flags).toBe(discordMessageFlagIsComponentsV2);
-        expect(payload.embeds).toBeUndefined();
+        expect((payload as Record<string, unknown>).embeds).toBeUndefined();
         expect(container.type).toBe(17);
         expect(containerComponents[0]?.type).toBe(10);
         expect(textContents.some((content) => content.includes('## Players'))).toBe(true);

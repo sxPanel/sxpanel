@@ -144,7 +144,7 @@ export const handlePersistentEmbedCommand = (message: BridgeMessage) => {
         logDiscordAdminAction(
             adminName,
             targetMeta.saved,
-            target === 'status' ? 'embed.status.save' : 'embed.player_list.save',
+            target === 'status' ? 'discord.embed.status.save' : 'discord.embed.player_list.save',
         );
         return buildSuccessResponse({ ok: true });
     }
@@ -153,13 +153,13 @@ export const handlePersistentEmbedCommand = (message: BridgeMessage) => {
         txCore.cacheStore.delete(targetStateKeys.channelId);
         txCore.cacheStore.delete(targetStateKeys.messageId);
         if (target === 'playerList') {
-            txCore.cacheStore.delete(targetStateKeys.page);
+            txCore.cacheStore.delete(persistentEmbedStateKeys.playerList.page);
         }
         if (message.logAction !== false) {
             logDiscordAdminAction(
                 adminName,
                 targetMeta.removed,
-                target === 'status' ? 'embed.status.clear' : 'embed.player_list.clear',
+                target === 'status' ? 'discord.embed.status.clear' : 'discord.embed.player_list.clear',
             );
         }
         return buildSuccessResponse({ ok: true });

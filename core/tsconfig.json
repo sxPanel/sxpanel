@@ -5,7 +5,7 @@
         "composite": true,
 
         /* Specify what module code is generated. */
-        "module": "ES2020",
+        "module": "ES2022",
 
         /* Specify the root folder within your source files. */
         "rootDir": "../",

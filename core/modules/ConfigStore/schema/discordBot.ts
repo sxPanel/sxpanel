@@ -140,7 +140,8 @@ const presence = typeDefinedConfig({
             activityText: z.string().max(128).default('[{playerCount}/{maxPlayers}] on {serverName}'),
             updateIntervalSeconds: z.number().int().min(30).max(3600).default(60),
         })
-        .default({}),
+        //NOTE: zod 4 `.default()` skips the inner field defaults, `.prefault()` runs them
+        .prefault({}),
     fixer: SYM_FIXER_DEFAULT,
 });
 

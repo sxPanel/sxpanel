@@ -11,12 +11,13 @@ import consoleFactory from '@lib/console';
 import type { InitializedCtx, AuthedCtx } from '@modules/WebServer/ctxTypes';
 
 type AnyCtx = InitializedCtx | AuthedCtx;
-type RouteHandler = (ctx: AnyCtx) => Promise<void> | void;
+//Handlers may return a value (e.g. an early `return false`), which koa ignores
+type RouteHandler<T extends AnyCtx> = (ctx: T) => Promise<unknown> | unknown;
 
-export function wrapRoute(routeName: string, handler: RouteHandler): RouteHandler {
+export function wrapRoute<T extends AnyCtx>(routeName: string, handler: RouteHandler<T>) {
     const console = consoleFactory(`WebServer:${routeName}`);
 
-    return async (ctx: AnyCtx) => {
+    return async (ctx: T) => {
         try {
             await handler(ctx);
         } catch (error) {

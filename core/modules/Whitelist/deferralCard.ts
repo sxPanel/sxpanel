@@ -110,6 +110,7 @@ export function getDeferralScenarioTemplate(scenario: string): DeferralCardTempl
             bodyTemplate: '{customMessage}',
             showRequestId: false,
             showTierName: false,
+            customPlaceholders: [],
         });
     }
     const coreId = scenario as DeferralScenarioId;
@@ -192,7 +193,7 @@ export async function renderDeferralCard(input: RenderDeferralCardInput): Promis
     if (templateHasVisualLayout(template)) {
         return buildDeferralCardFromLayout(template, tokenPayload, showLogo, logoSrc, {
             applyTokens: applyWithDynamic,
-            renderCtx: { scenarioId: input.scenario, assetBaseUrl },
+            renderCtx: { scenarioId: input.scenario as DeferralScenarioId, assetBaseUrl },
         });
     }
 

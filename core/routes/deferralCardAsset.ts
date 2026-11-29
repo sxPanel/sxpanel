@@ -14,9 +14,10 @@ import {
  * Serves custom deferral images over HTTP (FiveM blocks data: URIs on img tags).
  */
 export default async function deferralCardAsset(ctx: InitializedCtx) {
-    const scenarioId = ctx.params.scenarioId;
-    const elementId = (ctx.params.elementId as string)?.replace(/\.(png|svg|gif)$/i, '');
-    if (!DeferralScenarioIdSchema.safeParse(scenarioId).success || !elementId) {
+    const params = ctx.params as { scenarioId?: string; elementId?: string };
+    const scenarioId = params.scenarioId;
+    const elementId = params.elementId?.replace(/\.(png|svg|gif)$/i, '');
+    if (!scenarioId || !DeferralScenarioIdSchema.safeParse(scenarioId).success || !elementId) {
         ctx.status = 404;
         return;
     }

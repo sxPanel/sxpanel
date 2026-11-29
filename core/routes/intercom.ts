@@ -33,7 +33,7 @@ import got from '@lib/got';
 import { resolveTelemetryPanelUrl } from '@lib/panelPublicUrl';
 import { fetchFreshResourceReport, getCachedResourceReport, isValidResourceName } from './resources/shared';
 import { randomUUID } from 'node:crypto';
-import { getBuiltinChatCommands, getMenuActionDef } from '@shared/customCommands';
+import { getBuiltinChatCommands, getMenuActionDef, type CustomCommand } from '@shared/customCommands';
 const console = consoleFactory(modulename);
 
 const STATS_INVENTORY_REPORT_TIMEOUT_MS = 5000;
@@ -67,7 +67,7 @@ const resolveTelemetryGameName = (): TelemetryGameName | undefined => {
     return undefined;
 };
 
-const buildDashboardTelemetry = async ():
+const buildDashboardTelemetry = async (): Promise<
     | {
           fxsVersion?: number;
           locale?: string;
@@ -87,7 +87,8 @@ const buildDashboardTelemetry = async ():
               whitelists: number;
           };
       }
-    | undefined => {
+    | undefined
+> => {
     const locale = txCore.cacheStore.get('fxsRuntime:locale');
     const adminCount = Array.isArray(txCore.adminStore.admins) ? txCore.adminStore.admins.length : 1;
 
@@ -205,7 +206,7 @@ const buildTelemetryInventory = ():
     const entries = report.resources
         .filter((r: { name?: string }) => r?.name && isValidResourceName(r.name))
         .map((entry: { name: string; status?: string }) => {
-            const status = entry.status === 'started' ? 'started' : 'stopped';
+            const status: 'started' | 'stopped' = entry.status === 'started' ? 'started' : 'stopped';
             return { name: entry.name, status };
         })
         .sort((a, b) => a.name.localeCompare(b.name));
@@ -538,7 +539,7 @@ const validateScopeData = <S extends IntercomScope>(
 
     const result = schema.safeParse(body);
     if (!result.success) {
-        const errorDetails = result.error.errors.map((e) => `${e.path.join('.')}: ${e.message}`).join(', ');
+        const errorDetails = result.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', ');
         return { success: false, error: `Validation failed: ${errorDetails}` };
     }
 
@@ -795,7 +796,7 @@ export default async function Intercom(ctx: InitializedCtx) {
             //Only the enabled ones are relevant to the game server
             //The built-in commands (menu actions under their default name) are added unless a custom command took the name
             //The chat suggestion params are attached here so the resource doesn't need its own catalog
-            const savedCommands = txConfig.gameFeatures.customCommands;
+            const savedCommands = txConfig.gameFeatures.customCommands as CustomCommand[];
             const commands = [...savedCommands, ...getBuiltinChatCommands(savedCommands)]
                 .filter((cmd) => cmd.enabled)
                 .map((cmd) => ({

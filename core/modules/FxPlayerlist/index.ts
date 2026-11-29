@@ -390,6 +390,7 @@ export default class FxPlayerlist {
                 this.joinLeaveLog.push([currTs, false]);
                 const reasonCategory = txCore.metrics.playerDrop.handlePlayerDrop({
                     ...data,
+                    reason: data.reason ?? '',
                     sessionTimeSeconds,
                 });
                 if (reasonCategory !== false) {

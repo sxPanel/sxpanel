@@ -13,5 +13,5 @@ export type GetCustomThemesSuccessResp = CustomThemeDataType[];
  */
 export default async function GetCustomThemes(ctx: AuthedCtx) {
     const sendTypedResp = (data: GetCustomThemesSuccessResp | GenericApiErrorResp) => ctx.send(data);
-    return sendTypedResp(txConfig.appearance.customThemes);
+    return sendTypedResp(txConfig.appearance.customThemes as CustomThemeDataType[]);
 }

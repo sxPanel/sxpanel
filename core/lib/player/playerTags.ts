@@ -95,7 +95,7 @@ export const syncPlayerDiscordTags = (player: BasePlayer, memberRoles: string[] 
 
     const discordManaged = getDiscordManagedTagIds();
     const dbData = player.getDbData();
-    const current = dbData?.customTags ?? [];
+    const current = (dbData && dbData.customTags) || [];
     const manualTags = current.filter((tagId) => !discordManaged.has(tagId));
     const updated = [...manualTags, ...resolveDiscordRoleTags(memberRoles)];
 
@@ -232,7 +232,7 @@ export const computePlayerTags = (player: ServerPlayer): PlayerTag[] => {
     }
 
     //Append valid custom tags from DB
-    if (dbData?.customTags?.length) {
+    if (dbData && dbData.customTags?.length) {
         const validIds = getValidCustomTagIds();
         for (const ct of dbData.customTags) {
             if (validIds.has(ct)) {
@@ -271,7 +271,7 @@ export const computePlayerTagsGeneric = (player: BasePlayer): PlayerTag[] => {
     }
 
     //Append valid custom tags from DB
-    if (dbData?.customTags?.length) {
+    if (dbData && dbData.customTags?.length) {
         const validIds = getValidCustomTagIds();
         for (const ct of dbData.customTags) {
             if (validIds.has(ct)) {

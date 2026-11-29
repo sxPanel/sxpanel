@@ -190,7 +190,7 @@ export default class DiscordBot {
         setImmediate(() => {
             if (txConfig.discordBot.enabled) {
                 this.#logNodeRuntimePreflight();
-                this.startBot().catch((error) => {
+                this.startBot()?.catch((error) => {
                     console.error(`Initial Discord bot startup failed: ${emsg(error)}`);
                 });
             }
@@ -571,6 +571,7 @@ export default class DiscordBot {
         }
 
         this.#activeBotConfig = botCfg;
+        const { token, guild } = botCfg;
 
         return (async () => {
             const bridgePort = txConfig.discordBot.bridgePort;
@@ -584,8 +585,8 @@ export default class DiscordBot {
             this.#ignoreNextBridgeDisconnect = this.#bridgeServer?.isReady === true && this.#botProcess.isRunning;
             const waitForReady = this.#createStartPromise();
             this.#botProcess.restart({
-                token: botCfg.token,
-                guild: botCfg.guild,
+                token,
+                guild,
                 bridgePort,
                 secret: bridgeSecret,
             });
@@ -1000,7 +1001,7 @@ export default class DiscordBot {
     }
 
     #buildConfigSnapshot() {
-        const activeBotConfig = this.#activeBotConfig && this.#activeBotConfig !== false ? this.#activeBotConfig : null;
+        const activeBotConfig = this.#activeBotConfig ? this.#activeBotConfig : null;
         const runtimeConfig = {
             ...txConfig.discordBot,
             guild: activeBotConfig?.guild ?? txConfig.discordBot.guild,
@@ -1181,7 +1182,7 @@ export default class DiscordBot {
     }
 
     #getCurrentSpawnConfig(): SpawnConfig | undefined {
-        if (this.#activeBotConfig && this.#activeBotConfig !== false) {
+        if (this.#activeBotConfig) {
             return this.#activeBotConfig;
         }
 

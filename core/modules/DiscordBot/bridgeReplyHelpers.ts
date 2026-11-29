@@ -71,7 +71,10 @@ export const buildReplyResult = (
     telemetry: BotCommandResponseTelemetry,
     ephemeral = false,
 ) => {
-    return withTelemetry({ reply: buildReply(type, description, ephemeral) }, telemetry);
+    const response: { reply: ReplyPayload; telemetry?: BotCommandResponseTelemetry } = {
+        reply: buildReply(type, description, ephemeral),
+    };
+    return withTelemetry(response, telemetry);
 };
 
 export const buildDeniedReply = (

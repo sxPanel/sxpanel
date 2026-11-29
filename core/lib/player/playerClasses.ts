@@ -7,6 +7,7 @@ import { parsePlayerIds } from '@lib/player/idUtils';
 import { buildPlayerSessionId } from '@lib/player/playerSessionId';
 import consoleFactory from '@lib/console';
 import consts from '@shared/consts';
+import type { License } from '@shared/brandedTypes';
 import type FxPlayerlist from '@modules/FxPlayerlist';
 const console = consoleFactory(modulename);
 
@@ -30,9 +31,17 @@ export class BasePlayer {
      * Mutates the database data based on a source object to be applied
      * FIXME: if this is called for a disconnected ServerPlayer, it will not clean after 120s
      */
-    protected mutateDbData(srcData: object) {
+    //NOTE: public so helpers like syncPlayerDiscordTags can persist changes
+    mutateDbData(srcData: object) {
         if (!this.license) throw new Error(`cannot mutate database for a player that has no license`);
         this.dbData = txCore.database.players.update(this.license, srcData, this.uniqueId);
+    }
+
+    /**
+     * Returns a clone of this.dbData (overridden by subclasses that lazy-load it)
+     */
+    getDbData(): false | DatabasePlayerType {
+        return this.dbData ? structuredClone(this.dbData) : false;
     }
 
     /**
@@ -107,12 +116,12 @@ export class BasePlayer {
                     source: 'manual',
                     playerName: this.displayName,
                     playerAvatar: null,
-                    license: this.license,
+                    license: this.license as License,
                     tsFirstConnect: ts,
                 });
             }
             txCore.database.whitelist.removeManyApplications({ license: this.license, status: 'pending' });
-            const allIdsFilter = (entry) => this.getAllIdentifiers().includes(entry.identifier);
+            const allIdsFilter = (entry: { identifier: string }) => this.getAllIdentifiers().includes(entry.identifier);
             txCore.database.whitelist.removeManyEntries(
                 (entry) => allIdsFilter(entry) && typeof entry.tsFirstConnect !== 'number',
             );
@@ -239,7 +248,7 @@ export class ServerPlayer extends BasePlayer {
             } else {
                 //Register player to the database
                 const toRegister: DatabasePlayerType = {
-                    license: this.license,
+                    license: this.license as License,
                     ids: this.ids,
                     hwids: this.hwids,
                     displayName: this.displayName,
