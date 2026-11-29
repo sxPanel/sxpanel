@@ -643,6 +643,12 @@ export const systemLogActionDefinitions = [
             'Install a downloaded sxPanel (monitor resource) update: restart now, schedule, or on next restart.',
     },
     {
+        id: 'selfUpdate.rollback',
+        category: 'command',
+        label: 'Roll Back sxPanel',
+        description: 'Stage the previously installed sxPanel version for reinstall.',
+    },
+    {
         id: 'selfUpdate.cancel',
         category: 'command',
         label: 'Cancel sxPanel Update Restart',

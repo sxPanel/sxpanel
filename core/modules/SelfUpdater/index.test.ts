@@ -53,17 +53,25 @@ const runScriptAgainstFakeServer = async (scriptPath: string, beforeExit?: () =>
 };
 
 suite.skipIf(!canRunBash)('SelfUpdater install script (linux)', () => {
-    let rootDir: string;
+    let tmpRoot: string;
+    let citizenDir: string;
+    let rootDir: string; //system_resources
     let monitorDir: string;
     let stagingDir: string;
+    let previousDir: string;
     let updater: InstanceType<typeof SelfUpdater>;
 
+    //Mimics the real layout: citizen/system_resources/monitor
     beforeEach(() => {
-        rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sxpanel-selfupdate-'));
+        tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sxpanel-selfupdate-'));
+        citizenDir = path.join(tmpRoot, 'citizen');
+        rootDir = path.join(citizenDir, 'system_resources');
         monitorDir = path.join(rootDir, 'monitor');
         stagingDir = path.join(rootDir, 'sxpanel_update_staging');
-        fs.mkdirSync(monitorDir);
+        previousDir = path.join(citizenDir, 'sxpanel_previous');
+        fs.mkdirSync(monitorDir, { recursive: true });
         fs.writeFileSync(path.join(monitorDir, 'version.txt'), 'old');
+        fs.writeFileSync(path.join(monitorDir, 'fxmanifest.lua'), '');
         fs.mkdirSync(stagingDir);
         fs.writeFileSync(path.join(stagingDir, 'version.txt'), 'new');
         env.txaPath = monitorDir;
@@ -74,7 +82,7 @@ suite.skipIf(!canRunBash)('SelfUpdater install script (linux)', () => {
 
     afterEach(() => {
         updater.cancelPlan();
-        fs.rmSync(rootDir, { recursive: true, force: true });
+        fs.rmSync(tmpRoot, { recursive: true, force: true });
     });
 
     it('installs into the monitor folder once FXServer closes (manual restart)', async () => {
@@ -93,9 +101,56 @@ suite.skipIf(!canRunBash)('SelfUpdater install script (linux)', () => {
         expect(code).toBe(0);
         expect(fs.readFileSync(path.join(monitorDir, 'version.txt'), 'utf8')).toBe('new');
         expect(fs.existsSync(stagingDir)).toBe(false);
-        expect(fs.existsSync(monitorDir + '.bak')).toBe(false);
         expect(fs.existsSync(path.join(rootDir, 'sxpanel_update_token.txt'))).toBe(false);
+
+        //The replaced files are kept for rollback, outside system_resources
+        expect(fs.readFileSync(path.join(previousDir, 'version.txt'), 'utf8')).toBe('old');
+        expect(fs.readFileSync(path.join(citizenDir, 'sxpanel_previous_version.txt'), 'utf8').trim()).toBe('1.0.0');
+        expect(updater.previousVersion).toBe('1.0.0');
     }, 15_000);
+
+    it('stages the previous version for rollback, and puts it back on reset', async () => {
+        fs.mkdirSync(previousDir);
+        fs.writeFileSync(path.join(previousDir, 'fxmanifest.lua'), '');
+        fs.writeFileSync(path.join(previousDir, 'version.txt'), 'previous');
+        fs.writeFileSync(path.join(citizenDir, 'sxpanel_previous_version.txt'), '0.9.0\n');
+        (updater as any)._status = { phase: 'idle' };
+
+        await updater.rollback();
+        expect(updater.status.phase).toBe('extracted');
+        expect(updater.staged).toBe('0.9.0');
+        expect(updater.stagedIsRollback).toBe(true);
+        expect(fs.readFileSync(path.join(stagingDir, 'version.txt'), 'utf8')).toBe('previous');
+        expect(updater.previousVersion).toBeUndefined();
+
+        await updater.reset();
+        expect(fs.readFileSync(path.join(previousDir, 'version.txt'), 'utf8')).toBe('previous');
+        expect(updater.previousVersion).toBe('0.9.0');
+    });
+
+    it('restores a staged update and its scheduled restart after a restart', async () => {
+        for (const entry of ['fxmanifest.lua', 'entrypoint.js', 'core/index.js', 'resource/sv_main.lua']) {
+            fs.mkdirSync(path.dirname(path.join(stagingDir, entry)), { recursive: true });
+            fs.writeFileSync(path.join(stagingDir, entry), '');
+        }
+        (updater as any).stagedVersion = '2.0.0';
+        await updater.apply('scheduled', 30);
+        const plan = updater.plan;
+        expect(plan?.mode).toBe('scheduled');
+        (updater as any).clearSchedule(); //simulate the process going away
+
+        const restored = new SelfUpdater();
+        await new Promise((r) => setImmediate(r));
+        expect(restored.status.phase).toBe('extracted');
+        expect(restored.staged).toBe('2.0.0');
+        expect(restored.plan).toEqual(plan);
+        restored.cancelPlan();
+
+        //once cancelled, a fresh instance still has the update staged but nothing scheduled
+        const again = new SelfUpdater();
+        expect(again.staged).toBe('2.0.0');
+        expect(again.plan).toBeUndefined();
+    });
 
     it('does nothing if the pending install was cancelled', async () => {
         await updater.apply('manual');

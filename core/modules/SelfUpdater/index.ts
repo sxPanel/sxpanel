@@ -38,6 +38,8 @@ const releaseSchema = z.object({
     prerelease: z.boolean(),
     html_url: z.string().url(),
     draft: z.boolean(),
+    body: z.string().nullish(),
+    published_at: z.string().nullish(),
     assets: z.array(
         z.object({
             name: z.string(),
@@ -46,6 +48,14 @@ const releaseSchema = z.object({
     ),
 });
 const releaseListSchema = z.array(releaseSchema);
+
+//What survives a process restart: the staged version and any pending restart plan
+const persistedStateSchema = z.object({
+    stagedVersion: z.string().min(1),
+    isRollback: z.boolean().default(false),
+    scheduledTs: z.number().optional(),
+});
+type PersistedState = z.infer<typeof persistedStateSchema>;
 
 /**
  * Module responsible for checking, downloading and installing sxPanel (monitor resource) updates.
@@ -61,12 +71,18 @@ export default class SelfUpdater {
     private restartPlan: PanelUpdateRestartPlan;
     private scheduleTimer?: NodeJS.Timeout;
     private stagedVersion?: string;
+    private isRollback = false;
     private lastCheckTs = 0;
     private readonly updateDir: string;
     private readonly archivePath: string;
     private readonly stagingDir: string;
     private readonly failureStatusPath: string;
     private readonly tokenPath: string;
+    private readonly statePath: string;
+    //The replaced monitor folder is kept here for rollback. It lives outside system_resources
+    //(next to it, in citizen/) so FXServer never picks it up as a resource.
+    private readonly previousDir: string;
+    private readonly previousVersionPath: string;
 
     constructor() {
         const parentDir = path.dirname(txEnv.txaPath);
@@ -75,6 +91,10 @@ export default class SelfUpdater {
         this.stagingDir = path.join(parentDir, 'sxpanel_update_staging');
         this.failureStatusPath = path.join(parentDir, 'sxpanel_update_failure.txt');
         this.tokenPath = path.join(parentDir, 'sxpanel_update_token.txt');
+        this.statePath = path.join(parentDir, 'sxpanel_update_state.json');
+        this.previousDir = path.join(path.dirname(parentDir), 'sxpanel_previous');
+        this.previousVersionPath = path.join(path.dirname(parentDir), 'sxpanel_previous_version.txt');
+        this.loadPersistedState();
         this.loadPersistedFailureStatus();
     }
 
@@ -92,6 +112,77 @@ export default class SelfUpdater {
 
     get staged(): string | undefined {
         return this._status.phase === 'extracted' || this._status.phase === 'applying' ? this.stagedVersion : undefined;
+    }
+
+    get stagedIsRollback(): boolean {
+        return this.staged !== undefined && this.isRollback;
+    }
+
+    /**
+     * Version of the monitor folder kept from the last update, if a rollback is possible.
+     */
+    get previousVersion(): string | undefined {
+        try {
+            if (!fs.existsSync(path.join(this.previousDir, 'fxmanifest.lua'))) return;
+            const version = fs.readFileSync(this.previousVersionPath, 'utf8').trim();
+            return semver.valid(version) ? version : undefined;
+        } catch {
+            return;
+        }
+    }
+
+    /**
+     * Saves the staged version + schedule, so a crash or restart doesn't silently drop them.
+     */
+    private persistState() {
+        try {
+            if (!this.stagedVersion || this._status.phase !== 'extracted') {
+                fs.rmSync(this.statePath, { force: true });
+                return;
+            }
+            const state: PersistedState = {
+                stagedVersion: this.stagedVersion,
+                isRollback: this.isRollback,
+                scheduledTs: this.restartPlan?.mode === 'scheduled' ? this.restartPlan.scheduledTs : undefined,
+            };
+            fs.writeFileSync(this.statePath, JSON.stringify(state));
+        } catch (error) {
+            console.verbose.warn(`Failed to save sxPanel updater state: ${emsg(error)}`);
+        }
+    }
+
+    /**
+     * Restores a staged update (and its scheduled restart, if still in the future) after a restart.
+     */
+    private loadPersistedState() {
+        let state: PersistedState;
+        try {
+            state = persistedStateSchema.parse(JSON.parse(fs.readFileSync(this.statePath, 'utf8')));
+        } catch {
+            return; //nothing persisted
+        }
+
+        const stagingIsValid = REQUIRED_ENTRIES.every((entry) => fs.existsSync(path.join(this.stagingDir, entry)));
+        const alreadyRunning = !state.isRollback && state.stagedVersion === txEnv.txaVersion;
+        if (!stagingIsValid || alreadyRunning) {
+            fs.rmSync(this.statePath, { force: true });
+            return;
+        }
+
+        this.stagedVersion = state.stagedVersion;
+        this.isRollback = state.isRollback;
+        this._status = { phase: 'extracted' };
+        const label = `${state.isRollback ? 'rollback to' : 'update'} v${state.stagedVersion}`;
+        if (state.scheduledTs && state.scheduledTs - Date.now() > 60_000) {
+            //modules aren't all up yet, so wait a tick before arming the timer
+            setImmediate(() => this.scheduleApplyAt(state.scheduledTs!));
+            console.warn(`Restored the scheduled sxPanel ${label}.`);
+        } else if (state.scheduledTs) {
+            console.warn(`The scheduled restart for sxPanel ${label} was missed. It is still ready to install.`);
+            this.persistState();
+        } else {
+            console.warn(`sxPanel ${label} is downloaded and ready to install from the Panel Update page.`);
+        }
     }
 
     /**
@@ -151,6 +242,8 @@ export default class SelfUpdater {
                 releaseUrl: latest.html_url,
                 zipUrl: zipAsset.browser_download_url,
                 shaUrl: shaAsset.browser_download_url,
+                notes: latest.body ?? undefined,
+                publishedAt: latest.published_at ?? undefined,
             };
             this.lastCheckTs = Date.now();
             return this.latestRelease;
@@ -172,6 +265,9 @@ export default class SelfUpdater {
         }
         if (this.restartPlan) {
             throw new Error('An update is already scheduled. Cancel it before downloading again.');
+        }
+        if (this.stagedIsRollback) {
+            await this.unstageRollback();
         }
 
         this._status = { phase: 'downloading', percentage: 0 };
@@ -251,7 +347,9 @@ export default class SelfUpdater {
             await fsp.rm(this.updateDir, { recursive: true, force: true });
 
             this.stagedVersion = release.version;
+            this.isRollback = false;
             this._status = { phase: 'extracted' };
+            this.persistState();
             console.ok(`sxPanel ${release.version} downloaded and extracted successfully.`);
         } catch (error) {
             const msg = emsg(error) ?? 'Unknown download error';
@@ -284,7 +382,7 @@ export default class SelfUpdater {
                     `The restart must be scheduled between 1 minute and ${MAX_SCHEDULE_MINUTES / 60} hours from now.`,
                 );
             }
-            this.scheduleApply(delayMinutes);
+            this.scheduleApplyAt(Date.now() + delayMinutes * 60_000);
         } else if (mode === 'manual') {
             this.clearSchedule();
             this.armManualInstall();
@@ -303,19 +401,63 @@ export default class SelfUpdater {
         this.clearSchedule();
         this.revokeSwapToken();
         this.restartPlan = undefined;
+        this.persistState();
         console.warn(`sxPanel update ${wasMode === 'scheduled' ? 'scheduled restart' : 'pending install'} cancelled.`);
         return true;
+    }
+
+    /**
+     * Stages the previously installed version (kept from the last update) so it can be installed
+     * with the same restart options as a normal update. The current version becomes the new
+     * "previous", so a rollback can itself be undone.
+     */
+    async rollback() {
+        const version = this.previousVersion;
+        if (!version) throw new Error('There is no previous sxPanel version to roll back to.');
+        if (this._status.phase !== 'idle' && this._status.phase !== 'error' && this._status.phase !== 'extracted') {
+            throw new Error('An update is in progress. Wait for it to finish first.');
+        }
+        if (this.restartPlan) {
+            throw new Error('An update restart is already scheduled. Cancel it first.');
+        }
+
+        await this.clearPersistedFailureStatus();
+        if (this.stagedIsRollback) return; //already staged
+        await fsp.rm(this.stagingDir, { recursive: true, force: true });
+        await fsp.rename(this.previousDir, this.stagingDir);
+        await fsp.rm(this.previousVersionPath, { force: true });
+        this.stagedVersion = version;
+        this.isRollback = true;
+        this._status = { phase: 'extracted' };
+        this.persistState();
+        console.warn(`sxPanel v${version} is staged for rollback.`);
+    }
+
+    /**
+     * Puts a staged rollback back where it came from, so the backup isn't lost.
+     */
+    private async unstageRollback() {
+        if (!this.isRollback || !this.stagedVersion) return;
+        try {
+            await fsp.rm(this.previousDir, { recursive: true, force: true });
+            await fsp.rename(this.stagingDir, this.previousDir);
+            await fsp.writeFile(this.previousVersionPath, this.stagedVersion);
+        } catch (error) {
+            console.warn(`Failed to restore the previous sxPanel version backup: ${emsg(error)}`);
+        }
+        this.isRollback = false;
+        this.stagedVersion = undefined;
     }
 
     /**
      * Schedules applyNow() for `delayMinutes` from now, warning players (in-game and Discord)
      * on the same countdown the restart scheduler uses.
      */
-    private scheduleApply(delayMinutes: number) {
+    private scheduleApplyAt(scheduledTs: number) {
         this.clearSchedule();
         this.revokeSwapToken(); //in case it was previously set to manual
-        const scheduledTs = Date.now() + delayMinutes * 60_000;
         this.restartPlan = { mode: 'scheduled', scheduledTs };
+        this.persistState();
         let lastWarnedMinute: number | undefined;
 
         const tick = () => {
@@ -340,6 +482,7 @@ export default class SelfUpdater {
         tick();
 
         const timeStr = new Date(scheduledTs).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+        const delayMinutes = Math.ceil((scheduledTs - Date.now()) / 60_000);
         console.warn(`sxPanel update scheduled: FXServer will restart in ${delayMinutes} minute(s) (at ${timeStr}).`);
     }
 
@@ -390,6 +533,7 @@ export default class SelfUpdater {
             this.spawnLinuxSwapScript(parentDir, token, 'manual');
         }
         this.restartPlan = { mode: 'manual' };
+        this.persistState();
         console.warn(
             'sxPanel update will be installed the next time FXServer is closed. Start it again afterwards to finish.',
         );
@@ -409,6 +553,7 @@ export default class SelfUpdater {
 
         this._status = { phase: 'applying' };
         this.restartPlan = undefined;
+        this.persistState(); //clears it, the swap script takes over from here
         const parentDir = path.dirname(txEnv.txaPath);
 
         try {
@@ -502,6 +647,10 @@ export default class SelfUpdater {
         const winScriptPath = escapeBatchPath(scriptPath);
         const winFailureStatusPath = escapeBatchPath(this.failureStatusPath);
         const winTokenPath = escapeBatchPath(this.tokenPath);
+        const winPrevDir = escapeBatchPath(this.previousDir);
+        const winPrevVersionFile = escapeBatchPath(this.previousVersionPath);
+        //semver only has [0-9A-Za-z.+-], nothing batch would interpret
+        const currentVersion = txEnv.txaVersion.replace(/[^0-9A-Za-z.+-]/g, '');
         const pid = process.pid;
 
         let restartCmd = '';
@@ -586,24 +735,31 @@ export default class SelfUpdater {
             ...tokenCheck,
             'if exist "%FAILFILE%" del /f /q "%FAILFILE%" >NUL 2>&1',
             'echo.',
-            'echo Removing old sxPanel files...',
+            'echo Backing up the current sxPanel files...',
+            `if exist "${winPrevDir}" rmdir /s /q "${winPrevDir}"`,
+            `if exist "${winPrevVersionFile}" del /f /q "${winPrevVersionFile}"`,
             'set retries=0',
-            ':deleteloop',
-            `rmdir /s /q "${winTxaPath}" 2>NUL`,
+            ':backuploop',
+            `move "${winTxaPath}" "${winPrevDir}" >NUL 2>&1`,
             `if exist "${winTxaPath}" (`,
             '    set /a retries+=1',
             '    if %retries% GEQ 15 (',
-            '        echo WARNING: Could not fully delete the old sxPanel folder. Copying over it instead.',
+            '        echo WARNING: The old sxPanel folder is still in use. Copying over it instead, without a rollback backup.',
             '        goto inplacecopy',
             '    )',
             '    echo Waiting for the folder to be released... attempt %retries%',
             '    timeout /t 2 /nobreak >nul',
-            '    goto deleteloop',
+            '    goto backuploop',
             ')',
+            `> "${winPrevVersionFile}" echo ${currentVersion}`,
             'echo Installing new files...',
             `move "${winStagingDir}" "${winTxaPath}" >NUL`,
             'if not errorlevel 1 goto updatesuccess',
-            'echo WARNING: Could not move the new files into place. Copying them instead...',
+            'echo WARNING: Could not move the new files into place. Restoring the previous files...',
+            `move "${winPrevDir}" "${winTxaPath}" >NUL`,
+            `del /f /q "${winPrevVersionFile}" >NUL 2>&1`,
+            'set "FAIL_REASON=Failed to move the new sxPanel files into the monitor folder."',
+            'goto updatefailed',
             ':inplacecopy',
             `robocopy "${winStagingDir}" "${winTxaPath}" /E /MOVE /R:5 /W:2 /NFL /NDL /NJH /NJS /NP >NUL`,
             'if %ERRORLEVEL% GEQ 8 (',
@@ -688,7 +844,8 @@ export default class SelfUpdater {
         const logPath = path.join(parentDir, 'sxpanel_update.log');
         const shTxaPath = escapeSh(txEnv.txaPath);
         const shStagingDir = escapeSh(this.stagingDir);
-        const shTxaPathBak = escapeSh(txEnv.txaPath + '.bak');
+        const shPrevDir = escapeSh(this.previousDir);
+        const shPrevVersionFile = escapeSh(this.previousVersionPath);
         const shFailurePath = escapeSh(this.failureStatusPath);
 
         const shLines = [
@@ -714,19 +871,20 @@ export default class SelfUpdater {
             'token_ok || exit 0',
             'log "FXServer stopped. Installing sxPanel update..."',
             '',
+            `rm -rf ${shPrevDir} ${shPrevVersionFile} 2>/dev/null`,
             `if [ -d ${shTxaPath} ]; then`,
-            `    rm -rf ${shTxaPathBak} 2>/dev/null`,
-            `    mv ${shTxaPath} ${shTxaPathBak} || { fail "Failed to back up the current sxPanel files."; exit 1; }`,
+            `    mv ${shTxaPath} ${shPrevDir} || { fail "Failed to back up the current sxPanel files."; exit 1; }`,
+            `    echo ${escapeSh(txEnv.txaVersion)} > ${shPrevVersionFile}`,
             'fi',
             `if mv ${shStagingDir} ${shTxaPath}; then`,
-            `    rm -rf ${shTxaPathBak} 2>/dev/null || true`,
             `    rm -f ${shFailurePath} "$TOKENFILE"`,
             '    log "sxPanel update installed successfully!"',
             'else',
             '    fail "Failed to move the new sxPanel files into the monitor folder."',
-            `    if [ -d ${shTxaPathBak} ]; then`,
-            `        mv ${shTxaPathBak} ${shTxaPath}`,
-            '        log "Rolled back to the previous sxPanel files."',
+            `    if [ -d ${shPrevDir} ]; then`,
+            `        mv ${shPrevDir} ${shTxaPath}`,
+            `        rm -f ${shPrevVersionFile}`,
+            '        log "Restored the previous sxPanel files."',
             '    fi',
             'fi',
         ];
@@ -774,7 +932,12 @@ export default class SelfUpdater {
         this.clearSchedule();
         this.revokeSwapToken();
         this.restartPlan = undefined;
+        if (this.isRollback) {
+            await this.unstageRollback();
+        }
         this.stagedVersion = undefined;
+        this.isRollback = false;
+        await fsp.rm(this.statePath, { force: true }).catch(() => {});
         await fsp.rm(this.updateDir, { recursive: true, force: true }).catch(() => {});
         await fsp.rm(this.stagingDir, { recursive: true, force: true }).catch(() => {});
         await this.clearPersistedFailureStatus();

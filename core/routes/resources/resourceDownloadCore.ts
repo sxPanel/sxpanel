@@ -12,8 +12,7 @@ import { zipResourceDir, type ZipResourceDirResult } from './zipResourceDir';
 type ArchiverInstance = ReturnType<typeof archiver>;
 
 export type ResourceZipResult =
-    | { ok: true; archive: ArchiverInstance; resourceName: string }
-    | { ok: false; error: string; status: number };
+    { ok: true; archive: ArchiverInstance; resourceName: string } | { ok: false; error: string; status: number };
 
 export type SpooledResourceZip = {
     path: string;

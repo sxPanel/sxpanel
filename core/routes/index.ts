@@ -72,10 +72,7 @@ export { default as settings_saveBanTemplates } from './settings/saveBanTemplate
 export { default as settings_getCustomThemes } from './settings/getCustomThemes';
 export { default as settings_saveCustomThemes } from './settings/saveCustomThemes';
 export { default as settings_resetServerDataPath } from './settings/resetServerDataPath';
-export {
-    getCustomCommands as customCommands_get,
-    saveCustomCommands as customCommands_save,
-} from './customCommands';
+export { getCustomCommands as customCommands_get, saveCustomCommands as customCommands_save } from './customCommands';
 export { default as deferral_card_asset } from './deferralCardAsset';
 export { default as deferral_card_logo } from './deferralCardLogo';
 export { default as deferral_addon_meta } from './deferralAddonMeta';
@@ -98,6 +95,8 @@ export { default as selfUpdater_status } from './selfUpdater/updateStatus';
 export { default as selfUpdater_download } from './selfUpdater/updateDownload';
 export { default as selfUpdater_apply } from './selfUpdater/updateApply';
 export { default as selfUpdater_cancel } from './selfUpdater/updateCancel';
+export { default as selfUpdater_rollback } from './selfUpdater/updateRollback';
+export { default as selfUpdater_reset } from './selfUpdater/updateReset';
 
 export { default as history_stats } from './history/stats';
 export { default as history_search } from './history/search';

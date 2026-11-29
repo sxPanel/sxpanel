@@ -19,6 +19,8 @@ export default async function SelfUpdateStatus(ctx: AuthedCtx) {
         latestRelease,
         updateStatus: txCore.selfUpdater.status,
         stagedVersion: txCore.selfUpdater.staged,
+        stagedIsRollback: txCore.selfUpdater.stagedIsRollback,
+        previousVersion: txCore.selfUpdater.previousVersion,
         restartPlan: txCore.selfUpdater.plan,
         isWindows: txEnv.isWindows,
     };

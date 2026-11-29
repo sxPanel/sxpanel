@@ -1,4 +1,5 @@
 const modulename = 'UpdateChecker';
+import semver from 'semver';
 import { txEnv } from '@core/globalData';
 import consoleFactory from '@lib/console';
 import { UpdateDataType } from '@shared/otherTypes';
@@ -63,14 +64,33 @@ export default class UpdateChecker {
     }
 
     /**
-     * Check for txAdmin and FXServer updates
+     * Returns the sxPanel update (if any) from the GitHub release the self-updater would install.
+     */
+    private async getPanelUpdate() {
+        if (!txCore.selfUpdater) return;
+        //on a failed check, fall back to the last known release instead of hiding the notice
+        const release = (await txCore.selfUpdater.checkForUpdate()) ?? txCore.selfUpdater.availableUpdate;
+        if (!release?.isOutdated) return;
+        const semverDiff = semver.diff(txEnv.txaVersion, release.version) ?? 'patch';
+        return {
+            version: release.version,
+            semverDiff,
+            isImportant:
+                semverDiff === 'major' ||
+                semverDiff === 'minor' ||
+                semverDiff === 'premajor' ||
+                semverDiff === 'preminor',
+        };
+    }
+
+    /**
+     * Check for sxPanel and FXServer updates
      */
     async checkChangelog() {
         const updates = await queryChangelogApi();
-        if (!updates) return;
 
         //If fxserver, don't print anything, just update the data
-        if (updates.fxs) {
+        if (updates?.fxs) {
             this.fxsUpdateData = {
                 version: updates.fxs.version,
                 isImportant: updates.fxs.isImportant,
@@ -78,8 +98,12 @@ export default class UpdateChecker {
             };
         }
 
-        //If txAdmin update, check for delay before printing
-        if (updates.txa) {
+        //sxPanel updates: same GitHub releases the Panel Update page installs from
+        const txa = await this.getPanelUpdate();
+        if (!txa) {
+            this.txaUpdateData = undefined;
+            txCore.cacheStore.delete(DELAY_CACHE_KEY);
+        } else {
             //Setup delay data
             const currTs = Date.now();
             let delayData: CachedDelayType;
@@ -97,7 +121,7 @@ export default class UpdateChecker {
 
             //Get the delay
             const notifDelayDays = getUpdateRolloutDelay(
-                updates.txa.semverDiff,
+                txa.semverDiff,
                 txEnv.txaVersion.includes('-'),
                 delayData.diceRoll,
             );
@@ -106,19 +130,12 @@ export default class UpdateChecker {
             if (currTs - delayData.ts >= notifDelayMs) {
                 txCore.cacheStore.delete(DELAY_CACHE_KEY);
                 this.txaUpdateData = {
-                    version: updates.txa.version,
-                    isImportant: updates.txa.isImportant,
+                    version: txa.version,
+                    isImportant: txa.isImportant,
                 };
-                if (updates.txa.isImportant) {
-                    console.error('This version of sxPanel is outdated.');
-                    console.error('Please update as soon as possible.');
-                    console.error('For more information: https://discord.gg/hUM3pQeGFc');
-                } else {
-                    console.warn('This version of sxPanel is outdated.');
-                    console.warn('A patch (bug fix) update is available for sxPanel.');
-                    console.warn('If you are experiencing any kind of issue, please update now.');
-                    console.warn('For more information: https://discord.gg/hUM3pQeGFc');
-                }
+                const log = txa.isImportant ? console.error : console.warn;
+                log(`sxPanel v${txa.version} is available (you are on v${txEnv.txaVersion}).`);
+                log('Install it from the Panel Update page in the web panel: System > Panel Update.');
             }
         }
 

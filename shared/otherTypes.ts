@@ -80,6 +80,9 @@ export type PanelReleaseInfo = {
     releaseUrl: string;
     zipUrl: string;
     shaUrl: string;
+    /** Release notes (GitHub markdown) */
+    notes?: string;
+    publishedAt?: string;
 };
 
 /**
@@ -105,6 +108,10 @@ export type PanelUpdateListResp = {
     updateStatus: FxUpdateStatus;
     /** Version currently sitting in the staging folder, ready to install. */
     stagedVersion?: string;
+    /** True when the staged version is the previous install (a rollback). */
+    stagedIsRollback: boolean;
+    /** Version kept from the last update, available for rollback. */
+    previousVersion?: string;
     restartPlan: PanelUpdateRestartPlan;
     isWindows: boolean;
 };
