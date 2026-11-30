@@ -1,3 +1,4 @@
+import type { License } from '@shared/brandedTypes';
 import { suite, it, expect, vi, beforeEach } from 'vitest';
 import PlayersDao from './players';
 import { DuplicateKeyError } from '../dbUtils';
@@ -74,7 +75,7 @@ function createMockDb() {
 }
 
 const validPlayer: DatabasePlayerType = {
-    license: 'a'.repeat(40),
+    license: 'a'.repeat(40) as License,
     ids: ['steam:123', 'discord:456'],
     hwids: ['hwid1'],
     displayName: 'TestPlayer',
@@ -120,7 +121,7 @@ suite('PlayersDao', () => {
         });
 
         it('should throw on invalid player data (Zod validation)', () => {
-            expect(() => dao.register({ ...validPlayer, license: '' })).toThrow();
+            expect(() => dao.register({ ...validPlayer, license: '' as License })).toThrow();
         });
 
         it('should throw DuplicateKeyError for existing license', () => {

@@ -20,7 +20,8 @@ const restructureOldConfig = (old: any) => {
     }
 
     //Remap the old config to the new structure
-    const remapped: TxConfigs = {
+    //NOTE: partial on purpose, missing keys are filled in with defaults by migrateOldConfig
+    const remapped: Record<string, Record<string, unknown>> = {
         general: {
             //NOTE:renamed
             serverName: old?.global?.serverName,

@@ -152,6 +152,57 @@ const resolvePathRelativeToCfgFile = (targetPath: string, cfgAbsolutePath: strin
         : path.resolve(path.dirname(cfgAbsolutePath), targetPath);
 };
 
+const RESOURCE_MANIFESTS = ['fxmanifest.lua', '__resource.lua'];
+const RESOURCE_SEARCH_MAX_DEPTH = 8;
+
+/**
+ * Finds a resource folder by name under `<serverData>/resources`, descending only into
+ * `[category]` folders, the same way FXServer scans for resources.
+ */
+export const findResourceDirByName = async (resourceName: string, serverDataPath: string) => {
+    const searchDir = async (dir: string, depth: number): Promise<string | null> => {
+        if (depth > RESOURCE_SEARCH_MAX_DEPTH) return null;
+        let entries: fs.Dirent[];
+        try {
+            entries = await fsp.readdir(dir, { withFileTypes: true });
+        } catch {
+            return null;
+        }
+        const match = entries.find((e) => e.isDirectory() && e.name === resourceName);
+        if (match) {
+            const candidate = path.join(dir, match.name);
+            if (RESOURCE_MANIFESTS.some((manifest) => fs.existsSync(path.join(candidate, manifest)))) {
+                return candidate;
+            }
+        }
+        for (const entry of entries) {
+            if (!entry.isDirectory() || !entry.name.startsWith('[') || !entry.name.endsWith(']')) continue;
+            const found = await searchDir(path.join(dir, entry.name), depth + 1);
+            if (found) return found;
+        }
+        return null;
+    };
+    return searchDir(path.join(serverDataPath, 'resources'), 0);
+};
+
+/**
+ * Resolves `@resourceName/path/to/file.cfg` to an absolute path.
+ * Returns null if the resource can't be found (it may come from somewhere sxPanel can't see),
+ * and throws if the path tries to escape the resource folder.
+ */
+export const resolveResourceCfgPath = async (execArg: string, serverDataPath: string) => {
+    const match = /^@([^/\\]+)[/\\](.+)$/.exec(execArg);
+    if (!match) throw new Error(`invalid resource path '${execArg}'`);
+    const [, resourceName, relativePath] = match;
+    const resourceDir = await findResourceDirByName(resourceName, serverDataPath);
+    if (!resourceDir) return null;
+    const resolved = path.resolve(resourceDir, relativePath);
+    if (!resolved.startsWith(resourceDir + path.sep)) {
+        throw new Error(`resource path '${execArg}' points outside of the resource folder`);
+    }
+    return resolved;
+};
+
 /**
  * Reads CFG Path and return the file contents, or throw error if:
  *  - the path is not valid (must be absolute)
@@ -285,7 +336,8 @@ export const readLineCommands = (input: string) => {
  * Original CFG (console) parser:
  *  fivem/code/client/citicore/console/Console.cpp > Context::ExecuteBuffer
  *
- * FIXME: support `@resource/whatever.cfg` syntax
+ * `exec @resource/file.cfg` is resolved against the resources folder; if the resource can't be
+ * found it's skipped, since it may be provided by something sxPanel can't see.
  */
 export const parseRecursiveConfig = async (
     cfgInputString: string | null, //cfg string, or null to load from file
@@ -327,10 +379,12 @@ export const parseRecursiveConfig = async (
 
             // If exec command, process recursively then flatten the output
             if (cmdObject.command === 'exec' && typeof cmdObject.args[0] === 'string') {
-                //Skip resource-relative paths (@resource/file.cfg) as they can't be resolved at parse time
-                if (!cmdObject.args[0].startsWith('@')) {
-                    const recursiveCfgAbsolutePath = resolvePathRelativeToCfgFile(cmdObject.args[0], cfgAbsolutePath);
-                    try {
+                const execArg = cmdObject.args[0];
+                try {
+                    const recursiveCfgAbsolutePath = execArg.startsWith('@')
+                        ? await resolveResourceCfgPath(execArg, serverDataPath)
+                        : resolvePathRelativeToCfgFile(execArg, cfgAbsolutePath);
+                    if (recursiveCfgAbsolutePath) {
                         const extractedCommands = await parseRecursiveConfig(
                             null,
                             recursiveCfgAbsolutePath,
@@ -338,9 +392,9 @@ export const parseRecursiveConfig = async (
                             stack,
                         );
                         parsedCommands.push(...extractedCommands);
-                    } catch (error) {
-                        parsedCommands.push(new ExecRecursionError(cfgAbsolutePath, emsg(error), lineNumber));
                     }
+                } catch (error) {
+                    parsedCommands.push(new ExecRecursionError(cfgAbsolutePath, emsg(error), lineNumber));
                 }
             }
         }

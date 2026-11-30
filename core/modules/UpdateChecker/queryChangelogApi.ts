@@ -1,5 +1,4 @@
 const modulename = 'UpdateChecker';
-import semver, { ReleaseType } from 'semver';
 import { z } from 'zod';
 import got from '@lib/got';
 import { txEnv } from '@core/globalData';
@@ -24,17 +23,11 @@ const changelogRespSchema = z.object({
     critical_download: z.string().url(),
     critical_txadmin: txVersion,
 });
-const sxpanelVersionSchema = z.object({
-    latest: z.string().min(1),
-});
 
-//Types
-type DetailedUpdateDataType = {
-    semverDiff: ReleaseType;
-    version: string;
-    isImportant: boolean;
-};
-
+/**
+ * Checks the FiveM changelog API for FXServer artifact updates.
+ * NOTE: sxPanel updates come from GitHub releases, via SelfUpdater.
+ */
 export const queryChangelogApi = async () => {
     //GET changelog data
     let apiResponse: z.infer<typeof changelogRespSchema>;
@@ -50,28 +43,8 @@ export const queryChangelogApi = async () => {
         if (error instanceof z.ZodError) {
             msg = fromError(error, { prefix: null }).message;
         }
-        console.verbose.warn(`Failed to retrieve FXServer/sxPanel update data with error: ${msg}`);
+        console.verbose.warn(`Failed to retrieve FXServer update data with error: ${msg}`);
         return;
-    }
-
-    //Checking sxPanel version against sxpanel.org API
-    let txaUpdateData: DetailedUpdateDataType | undefined;
-    try {
-        const sxpanelResp = await got('https://www.sxpanel.org/api/version').json();
-        const sxpanelData = sxpanelVersionSchema.parse(sxpanelResp);
-        const isOutdated = semver.lt(txEnv.txaVersion, sxpanelData.latest);
-        if (isOutdated) {
-            const semverDiff = semver.diff(txEnv.txaVersion, sxpanelData.latest) ?? 'patch';
-            const isImportant = semverDiff === 'major' || semverDiff === 'minor';
-            txaUpdateData = {
-                semverDiff,
-                isImportant,
-                version: sxpanelData.latest,
-            };
-        }
-    } catch (error) {
-        console.verbose.warn('Error checking for sxPanel updates.');
-        console.verbose.dir(error);
     }
 
     //Checking FXServer version
@@ -114,7 +87,6 @@ export const queryChangelogApi = async () => {
     }
 
     return {
-        txa: txaUpdateData,
         fxs: fxsUpdateData,
     };
 };

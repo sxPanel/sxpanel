@@ -120,7 +120,7 @@ export const fetchFxsMemory = async (fxsPid?: number) => {
         const data = await si.processes();
         const proc = data.list.find((p) => p.pid === fxsPid);
         if (!proc) return;
-        const memoryMb = proc.mem_rss / 1024 / 1024;
+        const memoryMb = proc.memRss / 1024; //systeminformation reports KB
         return parseFloat(memoryMb.toFixed(2));
     } catch (error) {
         if (!txCore.fxRunner.child?.isAlive) {

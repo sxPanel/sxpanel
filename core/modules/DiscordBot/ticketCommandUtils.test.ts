@@ -112,7 +112,7 @@ suite('ticketCommandUtils', () => {
         };
 
         expect(payload.flags).toBe(discordMessageFlagIsComponentsV2);
-        expect(payload.embeds).toBeUndefined();
+        expect((payload as Record<string, unknown>).embeds).toBeUndefined();
         expect(componentPayload).toContain('Updated from Discord.');
         expect(container.type).toBe(17);
         expect(actionRow.components).toEqual(

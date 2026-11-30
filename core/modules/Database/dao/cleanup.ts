@@ -26,7 +26,7 @@ export default class CleanupDao {
      */
     bulkRemove(
         tableName: 'players' | 'actions' | 'whitelistEntries' | 'whitelistApplications' | 'whitelistEvents',
-        filterFunc: (item: unknown) => boolean,
+        filterFunc: (item: any) => boolean,
     ): number {
         if (!Array.isArray(this.dbo.data[tableName])) throw new Error("Table selected isn't an array.");
         if (typeof filterFunc !== 'function') throw new Error('filterFunc must be a function.');

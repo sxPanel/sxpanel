@@ -29,7 +29,7 @@ const jweHeader = {
  * NOTE: the register functions don't throw because we rather break stats than txAdmin itself
  */
 export default class TxRuntimeMetrics {
-    #publicKey: jose.KeyLike | undefined;
+    #publicKey: Awaited<ReturnType<typeof jose.importSPKI>> | undefined;
     #lastHbStatsJson: string | undefined;
 
     #fxServerBootSeconds: number | false = false;

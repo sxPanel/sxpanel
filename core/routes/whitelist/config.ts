@@ -1,5 +1,6 @@
 const modulename = 'WebServer:WhitelistConfig';
 import type { ApiWhitelistConfigResp } from '@shared/whitelistApiTypes';
+import type { WhitelistForm, WhitelistWorkflow } from '@shared/whitelistTypes';
 import { AuthedCtx } from '@modules/WebServer/ctxTypes';
 
 export default async function WhitelistConfig(ctx: AuthedCtx) {
@@ -11,8 +12,8 @@ export default async function WhitelistConfig(ctx: AuthedCtx) {
 
     return sendTypedResp({
         enabled: txConfig.whitelist.enabled,
-        workflows: txConfig.whitelist.workflows,
+        workflows: txConfig.whitelist.workflows as WhitelistWorkflow[],
         activeWorkflowId: txConfig.whitelist.activeWorkflowId,
-        forms: txConfig.whitelist.forms,
+        forms: txConfig.whitelist.forms as WhitelistForm[],
     });
 }

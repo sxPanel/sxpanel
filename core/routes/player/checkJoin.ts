@@ -68,14 +68,14 @@ export default async function PlayerCheckJoin(ctx: InitializedCtx) {
             if (!result.allow) return sendTypedResp(result);
         }
 
-        const pendingDeferral = txCore.addonManager?.consumePendingAddonDeferral(validIdsObject.license);
+        const pendingDeferral = txCore.addonManager?.consumePendingAddonDeferral(validIdsObject.license ?? undefined);
         if (pendingDeferral) {
             const reason = await renderDeferralCard({
                 scenario: pendingDeferral.scenarioId,
                 body: pendingDeferral.customMessage ?? '',
                 playerName: pendingDeferral.playerName ?? playerName,
-                license: validIdsObject.license,
-                discordId: validIdsObject.discord,
+                license: validIdsObject.license ?? undefined,
+                discordId: validIdsObject.discord ?? undefined,
                 identifiers: validIdsArray,
             });
             return sendTypedResp({ allow: false, reason });
@@ -202,8 +202,8 @@ async function checkBan(
             banId: ban.id,
             banDate,
             banAuthor: txConfig.gameFeatures.hideAdminInPunishments ? undefined : ban.author,
-            license: validIdsObject.license,
-            discordId: validIdsObject.discord,
+            license: validIdsObject.license ?? undefined,
+            discordId: validIdsObject.discord ?? undefined,
             identifiers: validIdsArray,
             playerName,
         });

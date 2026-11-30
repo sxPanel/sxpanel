@@ -30,7 +30,8 @@ export type GlobalStatusType = {
         playerCount: number;
         health: FxMonitorHealth;
         healthReason: string;
-        whitelist: 'disabled' | 'adminOnly' | 'approvedLicense' | 'discordMember' | 'discordRoles';
+        /** 'disabled', or the active whitelist workflow id */
+        whitelist: string;
     };
     scheduler:
         | {

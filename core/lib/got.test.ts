@@ -66,7 +66,7 @@ describe('lib/got (undici wrapper)', () => {
                 req.on('end', () => {
                     lastPostBody = JSON.parse(body || '{}');
                     res.writeHead(200);
-                    res.end('ok');
+                    res.end(JSON.stringify({ received: true }));
                 });
             } else if (url.pathname === '/post-fail' && req.method === 'POST') {
                 res.writeHead(400);
@@ -157,6 +157,12 @@ describe('lib/got (undici wrapper)', () => {
     it('does not advertise Brotli in Accept-Encoding', async () => {
         const resp = await got.get(`${baseUrl}/echo-accept-encoding`);
         expect(resp.body).toBe('gzip, deflate');
+    });
+
+    it('got.post response body can be chained with .json()', async () => {
+        const resp = await got.post(`${baseUrl}/post`, { json: { foo: 'bar' } }).json<{ received: boolean }>();
+        expect(resp).toEqual({ received: true });
+        expect(lastPostBody).toEqual({ foo: 'bar' });
     });
 
     it('got.post throws on non-2xx', async () => {

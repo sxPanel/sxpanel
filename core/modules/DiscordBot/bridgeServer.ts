@@ -92,7 +92,8 @@ export default class BridgeServer {
         });
     }
 
-    send(message: BridgeMessage) {
+    //NOTE: request responses are matched by requestId and carry no type
+    send(message: BridgeMessage | (Omit<BridgeMessage, 'type'> & { requestId: string })) {
         if (!this.isReady || !this.#socket) return false;
 
         this.#socket.send(JSON.stringify(message));

@@ -76,6 +76,7 @@ export type DeferralResolveTokensContext = {
 
 export type PendingAddonDeferral = {
     addonId: string;
+    license: string;
     scenarioId: string;
     customMessage?: string;
     playerName?: string;

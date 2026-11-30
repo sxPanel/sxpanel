@@ -96,7 +96,7 @@ export default class AddonStorage {
     private readonly scopes = new Map<string, AddonStorageScope>();
     private readonly dataDir: string;
     private readonly maxSizeMb: number;
-    private flushTimer: NodeJS.Timer | null = null;
+    private flushTimer: NodeJS.Timeout | null = null;
 
     constructor(dataDir: string, maxSizeMb: number) {
         this.dataDir = dataDir;

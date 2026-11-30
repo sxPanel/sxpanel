@@ -1,6 +1,6 @@
 import { txHostConfig } from '@core/globalData';
 import got from '@lib/got';
-import type { CtxWithSession } from '@modules/WebServer/ctxTypes';
+import type { CtxWithVars } from '@modules/WebServer/ctxTypes';
 
 const PANEL_PUBLIC_URL_CACHE_KEY = 'stats:panelPublicUrl';
 const PANEL_CFX_URL_CACHE_KEY = 'stats:panelUrlCfx';
@@ -30,7 +30,7 @@ const isPublicHostname = (hostname: string) => {
 /**
  * Learns the public panel URL from a real browser/API request (reverse proxy hostname).
  */
-export const cachePanelPublicUrlFromCtx = (ctx: CtxWithSession) => {
+export const cachePanelPublicUrlFromCtx = (ctx: CtxWithVars) => {
     if (!ctx.txVars?.isWebInterface) return;
     if (ctx.txVars.hostType !== 'other') return;
 

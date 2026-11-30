@@ -471,7 +471,8 @@ const resolveMemberProfile = async (client, uid) => {
     const { member } = await resolveMember(client, uid);
     if (member) {
         return {
-            tag: member.nickname ?? member.user.username,
+            //Same as what Discord shows: server nickname, then global display name, then username
+            tag: member.displayName ?? member.nickname ?? member.user.globalName ?? member.user.username,
             avatar: member.displayAvatarURL(avatarOptions) ?? member.user.displayAvatarURL(avatarOptions),
         };
     }
@@ -480,7 +481,7 @@ const resolveMemberProfile = async (client, uid) => {
     if (!user) throw new Error(`Discord user ${uid} could not be resolved.`);
 
     return {
-        tag: user.username,
+        tag: user.globalName ?? user.username,
         avatar: user.displayAvatarURL(avatarOptions),
     };
 };

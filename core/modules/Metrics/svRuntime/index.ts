@@ -133,7 +133,7 @@ export default class SvRuntimeMetrics {
         const validation = SvRtNodeMemorySchema.safeParse(payload);
         if (!validation.success) {
             console.verbose.warn('Invalid LogNodeHeapEvent payload:');
-            console.verbose.dir(validation.error.errors);
+            console.verbose.dir(validation.error.issues);
             return;
         }
         this.lastNodeMemory = {
@@ -346,12 +346,12 @@ export default class SvRuntimeMetrics {
     public getFullStatsLog() {
         return this.statsLog.map((entry) => {
             if (entry.type === 'data') {
-                return { ts: entry.ts, type: entry.type as const, players: entry.players };
+                return { ts: entry.ts, type: entry.type, players: entry.players };
             }
             if (entry.type === 'svBoot') {
-                return { ts: entry.ts, type: entry.type as const };
+                return { ts: entry.ts, type: entry.type };
             }
-            return { ts: entry.ts, type: entry.type as const, reason: entry.reason };
+            return { ts: entry.ts, type: entry.type, reason: entry.reason };
         });
     }
 

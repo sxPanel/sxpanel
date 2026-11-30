@@ -1,6 +1,6 @@
 import { beforeEach, expect, suite, it, vi } from 'vitest';
 import { createMockCtx } from '@core/testing/routeTestUtils';
-import { ticketsDelete, ticketsRetentionExclusion } from './reports';
+import { normalizeTicketPlayerNames, ticketsDelete, ticketsRetentionExclusion } from './reports';
 
 const mockDeleteTicket = vi.fn();
 const mockSetExcludeFromAutoDeletion = vi.fn();
@@ -113,5 +113,20 @@ suite('ticketsRetentionExclusion', () => {
             'ticket.retention.exclude',
         );
         expect(sentData[0]).toEqual({ success: true, excludeFromAutoDeletion: true });
+    });
+});
+
+suite('normalizeTicketPlayerNames', () => {
+    it('strips color codes from reporter, target and nearby player names', () => {
+        const out = normalizeTicketPlayerNames({
+            reporter: { name: '^1Red^7Reporter', license: 'l1', netid: 1 },
+            targets: [{ name: '~r~Target', license: 'l2', netid: 2 }],
+            nearbyPlayers: [{ name: 'Near ^3By', license: 'l3' }],
+            category: 'other',
+            description: 'x',
+        });
+        expect(out.reporter).toMatchObject({ name: 'RedReporter', license: 'l1', netid: 1 });
+        expect(out.targets[0]).toMatchObject({ name: 'Target', license: 'l2' });
+        expect(out.nearbyPlayers?.[0].name).toBe('Near By');
     });
 });

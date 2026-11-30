@@ -42,7 +42,7 @@ const ticketCategoryDescriptions = typeDefinedConfig({
         Question: 'Ask a question to staff.',
         Other: 'Anything else.',
     } as Record<string, string>,
-    validator: z.record(z.string().min(1).max(128)),
+    validator: z.record(z.string(), z.string().min(1).max(128)),
     fixer: SYM_FIXER_DEFAULT,
 });
 

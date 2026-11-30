@@ -16,10 +16,9 @@ const language = typeDefinedConfig({
     validator: z
         .string()
         .min(2)
-        .refine(
-            (value) => value === 'custom' || localeMap[value] !== undefined,
-            (value) => ({ message: `Invalid language code \`${value ?? '??'}\`.` }),
-        ),
+        .refine((value) => value === 'custom' || localeMap[value] !== undefined, {
+            error: (issue) => `Invalid language code \`${issue.input ?? '??'}\`.`,
+        }),
     fixer: SYM_FIXER_DEFAULT,
 });
 
