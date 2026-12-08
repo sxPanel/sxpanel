@@ -45,3 +45,6 @@ export default {
     nuiPanelAssetBase: 'https://cfx-nui-monitor/panel/',
     regexCustomThemeName: /^[a-z0-9]+(-[a-z0-9]+)*$/,
 } as const;
+
+/** Max length of the ban rejection message shown to banned players. Shared by the API validator and the settings UI. */
+export const BAN_REJECTION_MESSAGE_MAX_LENGTH = 2048;
