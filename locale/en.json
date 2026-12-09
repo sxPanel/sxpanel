@@ -2103,7 +2103,7 @@
                 "hwid_option_4": "4 - virtually disabled",
                 "hwid_option_0": "Disable HWID Bans",
                 "rejection_too_big_title": "The Ban Rejection Message is too big.",
-                "rejection_too_big_msg": "The message must be 512 characters or less."
+                "rejection_too_big_msg": "The message must be 2048 characters or less."
             },
             "deferral": {
                 "about_label": "About connection deferral cards",

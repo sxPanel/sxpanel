@@ -79,30 +79,33 @@ export default function BanTemplatesInputDialog({
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        const form = e.currentTarget;
+        const reasonEl = reasonRef.current?.textArea;
+        const multiplierEl = customMultiplierRef.current;
+        if (!reasonEl) return;
         const id = reasonData?.id || null;
-        const reason = form.reason.value.trim();
-        form.reason.value = reason; //just to make sure the field is also trimmed
+        const reason = reasonEl.value.trim();
+        reasonEl.value = reason; //just to make sure the field is also trimmed
         if (reason.length < 3) {
-            form.reason.focus();
+            reasonEl.focus();
             return txToast.warning('Reason must be at least 3 characters long');
         }
         let duration: BanDurationType;
         if (selectedDuration === 'permanent') {
             duration = 'permanent';
         } else if (selectedDuration === 'custom') {
-            if (form.durationMultiplier.value <= 0) {
-                form.durationMultiplier.focus();
-                return txToast.warning('Custom duration must be a positive number');
+            const multiplier = Number(multiplierEl?.value);
+            if (!multiplierEl || !Number.isInteger(multiplier) || multiplier <= 0) {
+                multiplierEl?.focus();
+                return txToast.warning('Custom duration must be a positive whole number');
             }
             duration = {
-                value: parseInt(form.durationMultiplier.value),
+                value: multiplier,
                 unit: customUnits as 'hours' | 'days' | 'weeks' | 'months',
             };
         } else {
             const [value, unit] = selectedDuration.split(' ');
             duration = {
-                value: parseInt(value),
+                value: parseInt(value, 10),
                 unit: unit as 'hours' | 'days' | 'weeks' | 'months',
             };
         }
@@ -118,11 +121,11 @@ export default function BanTemplatesInputDialog({
                             <DialogTitle>{reasonData ? 'Edit' : 'Add'} Template</DialogTitle>
                         </DialogHeader>
                         <div className="grid grid-cols-6 items-center gap-4">
-                            <Label htmlFor="banReason" className="col-span-6 sm:col-auto">
+                            <Label htmlFor="banTemplateReason" className="col-span-6 sm:col-auto">
                                 Reason
                             </Label>
                             <AutosizeTextarea
-                                id="reason"
+                                id="banTemplateReason"
                                 placeholder="The reason for the ban, rule violated, etc."
                                 className="col-span-full sm:col-span-5"
                                 defaultValue={initialReason}
@@ -140,12 +143,12 @@ export default function BanTemplatesInputDialog({
                             />
                         </div>
                         <div className="grid grid-cols-6 items-center gap-4">
-                            <Label htmlFor="durationSelect" className="col-span-6 sm:col-auto">
+                            <Label htmlFor="banTemplateDurationSelect" className="col-span-6 sm:col-auto">
                                 Duration
                             </Label>
                             <div className="col-span-full space-y-1 sm:col-span-5">
                                 <Select onValueChange={setSelectedDuration} defaultValue={selectedDuration}>
-                                    <SelectTrigger id="durationSelect" className="tracking-wide">
+                                    <SelectTrigger id="banTemplateDurationSelect" className="tracking-wide">
                                         <SelectValue placeholder="Select Duration" />
                                     </SelectTrigger>
                                     <SelectContent className="tracking-wide">
@@ -165,7 +168,7 @@ export default function BanTemplatesInputDialog({
                                 </Select>
                                 <div className="flex flex-row gap-2">
                                     <Input
-                                        id="durationMultiplier"
+                                        id="banTemplateDurationValue"
                                         type="number"
                                         placeholder="123"
                                         defaultValue={initialCustomValue}
@@ -177,7 +180,7 @@ export default function BanTemplatesInputDialog({
                                     />
                                     <Select onValueChange={setCustomUnits} defaultValue={customUnits}>
                                         <SelectTrigger
-                                            id="durationUnits"
+                                            id="banTemplateDurationUnits"
                                             className="tracking-wide"
                                             disabled={selectedDuration !== 'custom'}
                                         >

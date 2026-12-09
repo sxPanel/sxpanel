@@ -4,6 +4,7 @@ import { typeDefinedConfig } from './utils';
 import { alphanumeric } from 'nanoid-dictionary';
 import { customAlphabet } from 'nanoid';
 import { SYM_FIXER_DEFAULT, SYM_FIXER_FATAL } from '@lib/symbols';
+import { BAN_REJECTION_MESSAGE_MAX_LENGTH } from '@shared/consts';
 
 /**
  * MARK: Ban templates
@@ -56,11 +57,14 @@ const enabled = typeDefinedConfig({
     fixer: SYM_FIXER_DEFAULT,
 });
 
+const rejectionMessageDefault = 'You can join http://discord.gg/example to appeal this ban.';
 const rejectionMessage = typeDefinedConfig({
     name: 'Ban Rejection Message',
-    default: 'You can join http://discord.gg/example to appeal this ban.',
-    validator: z.string(),
-    fixer: SYM_FIXER_DEFAULT,
+    default: rejectionMessageDefault,
+    validator: z.string().max(BAN_REJECTION_MESSAGE_MAX_LENGTH),
+    //Keeps the admin's text up to the limit instead of silently discarding it
+    fixer: (input: unknown) =>
+        typeof input === 'string' ? input.slice(0, BAN_REJECTION_MESSAGE_MAX_LENGTH) : rejectionMessageDefault,
 });
 
 const requiredHwidMatches = typeDefinedConfig({
