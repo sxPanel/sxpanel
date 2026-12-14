@@ -5,7 +5,11 @@ const console = consoleFactory('ATTENTION');
 
 const PRERELEASE_EXPIRATION = parseInt(TX_PRERELEASE_EXPIRATION);
 
-const expiredError = ['This pre-release version has expired, please update your sxPanel.', 'Bye bye 👋'];
+const expiredError = [
+    'This pre-release version has expired, please update your sxPanel.',
+    'Download the latest release: https://github.com/sxPanel/sxpanel/releases',
+    'Bye bye 👋',
+];
 
 const printExpirationBanner = (timeUntilExpiration: number) => {
     const timeLeft = msToDuration(timeUntilExpiration);

@@ -1,0 +1,30 @@
+name: Notify docs
+
+# Tells the docs site (CrayFishFM/sxpanel-web) that main has new commits, so its
+# "Docs sync" workflow updates the docs right away instead of polling.
+#
+# Needs the DOCS_DISPATCH_TOKEN secret: a fine-grained personal access token
+# with access to CrayFishFM/sxpanel-web only and the "Contents: Read and write"
+# repository permission. Without it this workflow does nothing.
+
+on:
+    push:
+        branches: [main]
+
+permissions: {}
+
+jobs:
+    dispatch:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Send sxpanel-main-push to sxpanel-web
+              env:
+                  GH_TOKEN: ${{ secrets.DOCS_DISPATCH_TOKEN }}
+              run: |
+                  if [ -z "$GH_TOKEN" ]; then
+                      echo "::notice::DOCS_DISPATCH_TOKEN is not set; the docs site will pick this up on its weekly check."
+                      exit 0
+                  fi
+                  gh api repos/CrayFishFM/sxpanel-web/dispatches \
+                      -f event_type=sxpanel-main-push \
+                      -f "client_payload[sha]=$GITHUB_SHA"
