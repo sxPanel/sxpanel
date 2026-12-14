@@ -127,7 +127,7 @@ function consumePreApprovals(
         action: 'added',
         license: validIdsObject.license,
         playerName: displayName,
-        adminName: pending[0].grantedBy,
+        adminName: pending[0].grantedBy ?? 'system',
     });
 
     return true;
@@ -354,6 +354,7 @@ async function checkLicenseWorkflow(
             playerName: displayName,
             requestId: applicationId,
             license: ctx.validIdsObject.license,
+            adminName: 'system',
         });
     }
 

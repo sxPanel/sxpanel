@@ -106,6 +106,7 @@ async function handleApprovals(ctx: AuthedCtx, action: any): Promise<GenericApiR
             txCore.fxRunner.sendEvent('whitelistPreApproval', {
                 action: 'removed',
                 identifier: idlowerCased,
+                playerName: idlowerCased,
                 adminName: ctx.admin.name,
             });
         } catch (error) {
@@ -143,6 +144,9 @@ async function handleRequests(ctx: AuthedCtx, action: any): Promise<GenericApiRe
             }
             txCore.fxRunner.sendEvent('whitelistRequest', {
                 action: 'deniedAll',
+                playerName: 'all',
+                requestId: 'all',
+                license: 'all',
                 adminName: ctx.admin.name,
             });
         } catch (error) {
