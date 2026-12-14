@@ -18,6 +18,7 @@ import {
 import SettingsCardShell from '../SettingsCardShell';
 import { txToast } from '@/components/TxToaster';
 import { useLocale } from '@/hooks/locale';
+import { BAN_REJECTION_MESSAGE_MAX_LENGTH } from '@shared/consts';
 
 export const pageConfigs = {
     checkingEnabled: getPageConfig('banlist', 'enabled', undefined, true),
@@ -70,7 +71,10 @@ export default function ConfigCardBans({ cardCtx, pageCtx }: SettingsCardProps) 
         const { hasChanges, localConfigs } = updatePageState();
         if (!hasChanges) return;
 
-        if (localConfigs.banlist?.rejectionMessage && localConfigs.banlist.rejectionMessage.length > 512) {
+        if (
+            localConfigs.banlist?.rejectionMessage &&
+            localConfigs.banlist.rejectionMessage.length > BAN_REJECTION_MESSAGE_MAX_LENGTH
+        ) {
             return txToast.error({
                 title: t('panel.settings.bans.rejection_too_big_title'),
                 md: true,

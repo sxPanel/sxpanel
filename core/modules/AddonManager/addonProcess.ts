@@ -401,7 +401,7 @@ export default class AddonProcess {
 
                 this.worker.on('error', (err) => {
                     if (this.state === 'stopping') return;
-                    console.error(`${this.logPrefix} Worker error: ${err.message}`);
+                    console.error(`${this.logPrefix} Worker error: ${emsg(err)}`);
                     if (this.state === 'starting') {
                         this.state = 'failed';
                     }
@@ -986,7 +986,7 @@ export default class AddonProcess {
                 }
 
                 const [netid, tagId] = args;
-                const parsedNetid = typeof netid === 'number' ? netid : parseInt(netid, 10);
+                const parsedNetid = typeof netid === 'number' ? netid : parseInt(String(netid), 10);
                 if (!Number.isFinite(parsedNetid) || typeof tagId !== 'string') {
                     respond(null, 'invalid arguments: netid must be number, tagId must be string');
                     return;

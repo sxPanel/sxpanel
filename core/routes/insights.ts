@@ -489,7 +489,7 @@ export const insightsDailyPlayers = async (ctx: AuthedCtx) => {
             const sessionFiles = await txCore.logger.server.listSessionFiles();
             const filesToRead = sessionFiles.slice(0, 10);
             for (const file of filesToRead) {
-                const events = await txCore.logger.server.readSessionFile(file.name);
+                const events: any[] = await txCore.logger.server.readSessionFile(file.name);
                 for (const event of events) {
                     if (event.type !== 'playerJoining') continue;
                     const match = licenseRegex.exec(event.msg);

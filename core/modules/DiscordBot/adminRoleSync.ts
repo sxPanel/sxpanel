@@ -25,7 +25,7 @@ export const handleAdminDiscordRoleChange = async (message: BridgeMessage, deps:
         return mapping.discordRoleIds.some((roleId) => changedRoleIds.includes(roleId));
     });
     const linkedAdmin = txCore.adminStore.getAdminByProviderUID(discordId);
-    if (touchesMappedRole && linkedAdmin?.providers.discord) {
+    if (touchesMappedRole && linkedAdmin && linkedAdmin.providers.discord) {
         const roleLookup = await deps.resolveMemberRoles(discordId).catch(() => ({
             isMember: false,
             memberRoles: [],

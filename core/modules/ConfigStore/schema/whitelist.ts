@@ -21,6 +21,7 @@ const defaultDeferralCard = {
     bodyTemplate: 'Please join http://discord.gg/example and request to be whitelisted.',
     showRequestId: true,
     showTierName: false,
+    customPlaceholders: [],
 };
 
 const defaultSchedule = {

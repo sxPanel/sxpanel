@@ -30,7 +30,7 @@ describe('adminAccessPolicy', () => {
     });
 
     it('blocks non-master admins without 2FA when required', () => {
-        txConfig.general.requireAdminTwoFactor = true;
+        (txConfig as any).general.requireAdminTwoFactor = true;
         const admin = makeAdmin();
         expect(getAdminAccessBlockReason(admin)).toBe('two_factor_required');
         expect(getAdminAccessDenial(admin, '/player')).toMatchObject({ reason: 'two_factor_required' });
@@ -38,13 +38,13 @@ describe('adminAccessPolicy', () => {
     });
 
     it('blocks the master admin when 2FA is required but not enabled', () => {
-        txConfig.general.requireAdminTwoFactor = true;
+        (txConfig as any).general.requireAdminTwoFactor = true;
         const admin = makeAdmin({ master: true });
         expect(getAdminAccessBlockReason(admin)).toBe('two_factor_required');
     });
 
     it('allows master to reach general settings while 2FA is required (disable escape hatch)', () => {
-        txConfig.general.requireAdminTwoFactor = true;
+        (txConfig as any).general.requireAdminTwoFactor = true;
         const admin = makeAdmin({ master: true });
         expect(getAdminAccessDenial(admin, '/settings/configs/general')).toBeNull();
         expect(getAdminAccessDenial(admin, '/player')).toMatchObject({ reason: 'two_factor_required' });

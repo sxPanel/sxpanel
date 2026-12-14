@@ -154,7 +154,7 @@ const createTxCoreStub = () => ({
     },
     fxMonitor: { status: { uptime: 12345 } },
     fxPlayerlist: {
-        getConnectedPlayersByDiscordId: vi.fn(() => []),
+        getConnectedPlayersByDiscordId: vi.fn((): unknown[] => []),
         syncPlayerTags: vi.fn(),
         onlineCount: 0,
     },
@@ -242,7 +242,7 @@ const enableBotConfig = (overrides: Partial<ReturnType<typeof createTxConfigStub
 async function bootStartingBot(bot: DiscordBot) {
     enableBotConfig();
     const startPromise = bot.startBot();
-    startPromise.catch(() => {});
+    startPromise?.catch(() => {});
     await flushMicrotasks();
     const bridge = latestBridgeServer();
     const botProcess = latestBotProcess();
@@ -713,7 +713,7 @@ suite('DiscordBot diagnostics reporting', () => {
         // should trigger exactly one refresh push.
         enableBotConfig();
         const startPromise = bot.startBot();
-        startPromise.catch(() => {});
+        startPromise?.catch(() => {});
         await flushMicrotasks();
 
         expect(txCoreStub.webServer.webSocket.pushRefresh).toHaveBeenCalledWith('status');
@@ -1104,7 +1104,7 @@ suite('DiscordBot bridge request dispatch', () => {
             'Admin',
             'Status embed saved.',
             'action',
-            expect.objectContaining({ actionId: 'embed.status.save' }),
+            expect.objectContaining({ actionId: 'discord.embed.status.save' }),
         );
         expect(response.ok).toBe(true);
     });

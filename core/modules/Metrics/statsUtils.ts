@@ -158,7 +158,8 @@ export class QuantileArray {
             return this.#resultCache;
         }
 
-        const sorted = Float64Array.from(this.#cache.values());
+        //NOTE: d3 accepts typed arrays, its typings just don't say so
+        const sorted = Float64Array.from(this.#cache.values()) as unknown as number[];
         sorted.sort((a, b) => a - b);
 
         this.#resultCache = {

@@ -40,7 +40,7 @@ type LinkedAdmin = {
 type ModerationCommandDependencies = {
     buildReply: (type: ReplyType, description: string, ephemeral?: boolean) => ReplyPayload;
     adminStore: {
-        getAdminByProviderUID: (uid: string) => LinkedAdmin | undefined;
+        getAdminByProviderUID: (uid: string) => LinkedAdmin | false | undefined;
         registeredPermissions: Record<string, string>;
     };
     logAction: (adminName: string, message: string, actionId?: SystemLogActionId) => void;
@@ -255,12 +255,8 @@ const createRouteCtx = (
     } as any;
 };
 
-const toRouteReply = (
-    deps: ModerationCommandDependencies,
-    result: { error?: string } | undefined,
-    successDescription: string,
-) => {
-    if (result && typeof result.error === 'string') {
+const toRouteReply = (deps: ModerationCommandDependencies, result: object | undefined, successDescription: string) => {
+    if (result && 'error' in result && typeof result.error === 'string') {
         return buildFailedReply(deps, 'danger', result.error);
     }
 
@@ -323,12 +319,13 @@ const buildHistoryFieldValue = (action: DatabaseActionType, currentTs: number) =
 
 const buildNotesReply = (player: PlayerClass, deps: ModerationCommandDependencies) => {
     const dbData = player.getDbData();
-    const notesText = dbData?.notes?.text?.trim().length ? dbData.notes.text.trim() : t('notes.none');
+    const notes = dbData ? dbData.notes : undefined;
+    const notesText = notes?.text?.trim().length ? notes.text.trim() : t('notes.none');
     const lastEdited =
-        dbData?.notes?.lastAdmin && dbData?.notes?.tsLastEdit
+        notes?.lastAdmin && notes?.tsLastEdit
             ? t('notes.last_updated', {
-                  admin: escapeDiscordText(dbData.notes.lastAdmin),
-                  timestamp: dbData.notes.tsLastEdit,
+                  admin: escapeDiscordText(notes.lastAdmin),
+                  timestamp: notes.tsLastEdit,
               })
             : t('notes.no_metadata');
 

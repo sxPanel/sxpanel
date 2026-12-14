@@ -76,15 +76,11 @@ test('gen9 runtime detection', () => {
     expect(isGen9Runtime('C:\\fivem\\FXServer.exe', [])).toBe(false);
     //Fallback signal: argv flag, for unrecognized/test argv0 (eg. 'node')
     expect(isGen9Runtime('node', ['node', 'index.js'])).toBe(false);
-    expect(
-        isGen9Runtime('node', ['node', '--runtime-branch', 'early-access', '--runtime-version', 'b50']),
-    ).toBe(true);
+    expect(isGen9Runtime('node', ['node', '--runtime-branch', 'early-access', '--runtime-version', 'b50'])).toBe(true);
 });
 
 test('gen9 runtime args parsing', () => {
-    expect(
-        parseGen9RuntimeArgs(['--runtime-branch "early-access" --runtime-version "b50"']).valid,
-    ).toBe(true);
+    expect(parseGen9RuntimeArgs(['--runtime-branch "early-access" --runtime-version "b50"']).valid).toBe(true);
     expect(parseGen9RuntimeArgs(['--runtime-branch "early-access" --runtime-version "b50"'])).toEqual({
         valid: true,
         branch: 'early-access',

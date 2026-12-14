@@ -38,7 +38,7 @@ export default {
         name: 'Server Log Retention',
         default: 14,
         validator: z.number().int().min(1).max(365),
-        fixer: 14,
+        fixer: SYM_FIXER_DEFAULT,
     }),
     //event types to exclude from server logging (for high-volume servers)
     serverLogExcludeTypes: typeDefinedConfig({

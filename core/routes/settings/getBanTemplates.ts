@@ -13,5 +13,5 @@ export type GetBanTemplatesSuccessResp = BanTemplatesDataType[];
  */
 export default async function GetBanTemplates(ctx: AuthedCtx) {
     const sendTypedResp = (data: GetBanTemplatesSuccessResp | GenericApiErrorResp) => ctx.send(data);
-    return sendTypedResp(txConfig.banlist.templates);
+    return sendTypedResp(txConfig.banlist.templates as BanTemplatesDataType[]);
 }

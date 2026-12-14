@@ -70,10 +70,7 @@ const stripDiscordRoleSyncedPermissions = (permissions: string[], syncData: Disc
     return normalizedPermissions.filter((permission) => !syncedPermissions.has(permission));
 };
 
-const materializeDiscordRolePermissions = (
-    permissions: string[],
-    syncData: ReturnType<typeof normalizeDiscordRoleSyncData>,
-) => {
+const materializeDiscordRolePermissions = (permissions: string[], syncData: DiscordRoleSyncData | false) => {
     const basePermissions = sanitizeStringList(permissions);
     if (!syncData) return basePermissions;
 
@@ -294,7 +291,7 @@ export default class AdminStore {
      * Returns the vault master account label from admins.json.
      */
     getVaultMasterName(): string | false {
-        if (!this.admins?.length) return false;
+        if (!this.admins || !this.admins.length) return false;
         const master = this.admins.find((user) => user.master === true);
         return master?.name ?? false;
     }
@@ -634,6 +631,7 @@ export default class AdminStore {
      * Bumps the password revision used to invalidate password-authenticated sessions.
      */
     private bumpPasswordRevision(adminIndex: number) {
+        if (!this.admins) throw new Error('Admins not loaded.');
         const nextRevision = getAdminPasswordRevision(this.admins[adminIndex]) + 1;
         this.admins[adminIndex].password_revision = nextRevision;
         return nextRevision;

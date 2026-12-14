@@ -102,17 +102,19 @@ const {
         mockSpawn: vi.fn(),
         mockGetFxSpawnVariables: vi.fn(),
         mockGetMutableConvars: vi.fn(() => []),
-        mockGetRuntimeConvars: vi.fn(() => []),
+        mockGetRuntimeConvars: vi.fn((): string[][] => []),
         mockSetupCustomLocaleFile: vi.fn(async () => {}),
         mockChildProcessEventBlackHole: vi.fn(),
         mockIsValidChildProcess: isValidChildProcess,
         mockStringifyConsoleArgs: stringifyConsoleArgs,
         mockResolveCFGFilePath: vi.fn((cfgPath: string, dataPath: string) => `${dataPath}/${cfgPath}`),
-        mockValidateFixServerConfig: vi.fn(async () => ({
-            errors: undefined,
-            warnings: undefined,
-            connectEndpoint: '127.0.0.1:30120',
-        })),
+        mockValidateFixServerConfig: vi.fn(
+            async (): Promise<{ errors?: string; warnings?: string; connectEndpoint: string | null }> => ({
+                errors: undefined,
+                warnings: undefined,
+                connectEndpoint: '127.0.0.1:30120',
+            }),
+        ),
     };
 });
 
@@ -204,7 +206,7 @@ const createFakeProc = (overrides: Record<string, any> = {}) => {
         mutex: 'FAKEMUTEX',
         netEndpoint: '127.0.0.1:30120',
         isAlive: true,
-        stdin: { write: vi.fn(() => true) },
+        stdin: { write: vi.fn((_data: string) => true) },
         onExit: vi.fn(),
         destroy: vi.fn(),
         stateInfo: { pid: 4321, mutex: 'FAKEMUTEX', isAlive: true },
@@ -520,7 +522,7 @@ suite('FxRunner > handleConfigUpdate', () => {
         await vi.waitFor(() => {
             expect(proc.stdin.write).toHaveBeenCalled();
         });
-        const writtenCommand = proc.stdin.write.mock.calls[0][0] as string;
+        const writtenCommand = proc.stdin.write.mock.calls[0][0];
         expect(writtenCommand).toContain('set');
         expect(writtenCommand).toContain('txAdmin-serverName');
     });
@@ -584,7 +586,7 @@ suite('FxRunner > stdin command helpers', () => {
             const result = fxRunner.sendCommand('txaEvent', ['myEvent', { a: 1 }], SYM_SYSTEM_AUTHOR);
             expect(result).toBe(true);
             expect(proc.stdin.write).toHaveBeenCalledTimes(1);
-            const written = proc.stdin.write.mock.calls[0][0] as string;
+            const written = proc.stdin.write.mock.calls[0][0];
             expect(written.startsWith('txaEvent ')).toBe(true);
             expect(written.endsWith('\n')).toBe(true);
         });
@@ -609,7 +611,7 @@ suite('FxRunner > stdin command helpers', () => {
             (fxRunner as any).proc = proc;
             const result = fxRunner.sendEvent('configChanged', { foo: 'bar' });
             expect(result).toBe(true);
-            const written = proc.stdin.write.mock.calls[0][0] as string;
+            const written = proc.stdin.write.mock.calls[0][0];
             expect(written.startsWith('txaEvent ')).toBe(true);
         });
 

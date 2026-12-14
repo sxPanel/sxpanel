@@ -120,9 +120,7 @@ export const fetchFxsMemory = async (fxsPid?: number) => {
         const data = await si.processes();
         const proc = data.list.find((p) => p.pid === fxsPid);
         if (!proc) return;
-        //systeminformation reports memRss in KB (on both Windows and Linux)
-        const memoryMb = proc.memRss / 1024;
-        if (!Number.isFinite(memoryMb)) return;
+        const memoryMb = proc.memRss / 1024; //systeminformation reports KB
         return parseFloat(memoryMb.toFixed(2));
     } catch (error) {
         if (!txCore.fxRunner.child?.isAlive) {

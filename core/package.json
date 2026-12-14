@@ -8,7 +8,8 @@
         "dev": "cd ../ && npx tsx scripts/build/dev.ts",
         "dev:watch-only": "cd ../ && npx tsx scripts/build/dev-watch-only.ts",
         "test": "vitest",
-        "typecheck": "tsc -p tsconfig.json --noEmit | node ../scripts/typecheck-formatter.js",
+        "typecheck": "tsc -b tsconfig.json",
+        "typecheck:pretty": "tsc -b tsconfig.json | node ../scripts/typecheck-formatter.js",
         "typecheck:full": "tsc -p tsconfig.json --noEmit",
         "lint": "eslint .",
         "lint:count": "eslint . -f ../scripts/lint-formatter.js",
@@ -69,6 +70,7 @@
     },
     "devDependencies": {
         "@tsconfig/node22": "^22.0.6",
+        "@types/archiver": "^6.0.4",
         "@types/bytes": "^3.1.6",
         "@types/d3-array": "^3.2.2",
         "@types/dateformat": "^5.0.3",

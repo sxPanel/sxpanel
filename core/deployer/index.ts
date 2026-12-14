@@ -270,7 +270,7 @@ export class Deployer {
         this.step = 'configure';
         if (os.platform() === 'win32') {
             try {
-                await open(path.normalize(this.deployPath), { app: 'explorer' });
+                await open(path.normalize(this.deployPath), { app: { name: 'explorer' } });
             } catch (error) {
                 /* optional: open folder in explorer */
             }

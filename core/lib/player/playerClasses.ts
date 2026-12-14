@@ -7,6 +7,10 @@ import { parsePlayerIds } from '@lib/player/idUtils';
 import { buildPlayerSessionId } from '@lib/player/playerSessionId';
 import consoleFactory from '@lib/console';
 import consts from '@shared/consts';
+import type { License } from '@shared/brandedTypes';
+
+//How long a disconnected player's dbData stays in memory after being reloaded or changed
+const OFFLINE_DB_DATA_CACHE_MS = 120_000;
 import type FxPlayerlist from '@modules/FxPlayerlist';
 const console = consoleFactory(modulename);
 
@@ -28,11 +32,19 @@ export class BasePlayer {
 
     /**
      * Mutates the database data based on a source object to be applied
-     * FIXME: if this is called for a disconnected ServerPlayer, it will not clean after 120s
+     * NOTE: ServerPlayer overrides this so a disconnected player doesn't keep the result forever
      */
-    protected mutateDbData(srcData: object) {
+    //NOTE: public so helpers like syncPlayerDiscordTags can persist changes
+    mutateDbData(srcData: object) {
         if (!this.license) throw new Error(`cannot mutate database for a player that has no license`);
         this.dbData = txCore.database.players.update(this.license, srcData, this.uniqueId);
+    }
+
+    /**
+     * Returns a clone of this.dbData (overridden by subclasses that lazy-load it)
+     */
+    getDbData(): false | DatabasePlayerType {
+        return this.dbData ? structuredClone(this.dbData) : false;
     }
 
     /**
@@ -107,12 +119,12 @@ export class BasePlayer {
                     source: 'manual',
                     playerName: this.displayName,
                     playerAvatar: null,
-                    license: this.license,
+                    license: this.license as License,
                     tsFirstConnect: ts,
                 });
             }
             txCore.database.whitelist.removeManyApplications({ license: this.license, status: 'pending' });
-            const allIdsFilter = (entry) => this.getAllIdentifiers().includes(entry.identifier);
+            const allIdsFilter = (entry: { identifier: string }) => this.getAllIdentifiers().includes(entry.identifier);
             txCore.database.whitelist.removeManyEntries(
                 (entry) => allIdsFilter(entry) && typeof entry.tsFirstConnect !== 'number',
             );
@@ -155,7 +167,7 @@ export class ServerPlayer extends BasePlayer {
     readonly netid: number;
     readonly tsConnected = now();
     readonly isRegistered: boolean;
-    // #offlineDbDataCacheTimeout?: ReturnType<typeof setTimeout>;
+    #offlineDbDataCacheTimeout?: ReturnType<typeof setTimeout>;
 
     constructor(
         netid: number,
@@ -239,7 +251,7 @@ export class ServerPlayer extends BasePlayer {
             } else {
                 //Register player to the database
                 const toRegister: DatabasePlayerType = {
-                    license: this.license,
+                    license: this.license as License,
                     ids: this.ids,
                     hwids: this.hwids,
                     displayName: this.displayName,
@@ -315,14 +327,45 @@ export class ServerPlayer extends BasePlayer {
      * with the same license.
      */
     syncUpstreamDbData(srcData: DatabasePlayerType) {
+        //A disconnected instance reloads on demand, so it doesn't need (or keep) a copy.
+        //Otherwise every past session of a player that reconnects a lot would hold one.
+        if (!this.isConnected) {
+            this.#wipeOfflineDbData();
+            return;
+        }
         this.dbData = structuredClone(srcData);
+    }
+
+    /**
+     * Mutates the database data, then lets a disconnected player drop it again after a while.
+     */
+    mutateDbData(srcData: object) {
+        super.mutateDbData(srcData);
+        this.#expireOfflineDbData();
+    }
+
+    /**
+     * After a disconnected player's dbData is (re)loaded, keep it for 120s as a cache, then wipe it.
+     * Connected players keep their dbData; there are at most a few thousand of those at a time,
+     * while a long-running session can accumulate tens of thousands of disconnected ones.
+     */
+    #expireOfflineDbData() {
+        if (this.isConnected) return;
+        clearTimeout(this.#offlineDbDataCacheTimeout);
+        this.#offlineDbDataCacheTimeout = setTimeout(() => this.#wipeOfflineDbData(), OFFLINE_DB_DATA_CACHE_MS);
+        this.#offlineDbDataCacheTimeout.unref?.();
+    }
+
+    #wipeOfflineDbData() {
+        clearTimeout(this.#offlineDbDataCacheTimeout);
+        this.#offlineDbDataCacheTimeout = undefined;
+        if (!this.isConnected) this.dbData = false;
     }
 
     /**
      * Returns a clone of this.dbData.
      * If the data is not available, it means the player was disconnected and dbData wiped to save memory,
-     * so start an 120s interval to wipe it from memory again. This period can be considered a "cache"
-     * FIXME: review dbData optimization, 50k players would be up to 50mb
+     * so it gets reloaded and cached for a while (see #expireOfflineDbData).
      */
     getDbData() {
         if (this.dbData) {
@@ -332,10 +375,7 @@ export class ServerPlayer extends BasePlayer {
             if (!dbPlayer) return false;
 
             this.dbData = dbPlayer;
-            // clearTimeout(this.#offlineDbDataCacheTimeout); //maybe not needed?
-            // this.#offlineDbDataCacheTimeout = setTimeout(() => {
-            //     this.dbData = false;
-            // }, 120_000);
+            this.#expireOfflineDbData();
             return structuredClone(this.dbData);
         } else {
             return false;
@@ -384,7 +424,7 @@ export class ServerPlayer extends BasePlayer {
      */
     disconnect() {
         this.isConnected = false;
-        this.dbData = false;
+        this.#wipeOfflineDbData();
     }
 }
 

@@ -1,4 +1,5 @@
 import { DbInstance, SavePriority } from '../instance';
+import type { License } from '@shared/brandedTypes';
 import { DatabasePlayerType } from '../databaseTypes';
 import { DatabasePlayerSchema } from '../databaseSchemas';
 import { DuplicateKeyError } from '../dbUtils';
@@ -163,7 +164,10 @@ export default class PlayersDao {
         if (!/^[0-9A-Fa-f]{40}$/.test(license)) {
             throw new Error('Invalid license format');
         }
-        const removed = this.chain.get('players').remove({ license }).value();
+        const removed = this.chain
+            .get('players')
+            .remove({ license: license as License })
+            .value();
         if (!removed.length) throw new Error('Player not found in database');
         this.invalidateLicenseIndex();
         this.db.writeFlag(SavePriority.HIGH);
@@ -176,7 +180,7 @@ export default class PlayersDao {
         if (!/^[0-9A-Fa-f]{40}$/.test(license)) {
             throw new Error('Invalid license format');
         }
-        const player = this.chain.get('players').find({ license });
+        const player = this.chain.get('players').find({ license: license as License });
         if (!player.value()) throw new Error('Player not found in database');
         const licenseId = player.value().ids.find((id: string) => id.startsWith('license:'));
         player.assign({ ids: licenseId ? [licenseId] : [] }).value();
@@ -191,7 +195,7 @@ export default class PlayersDao {
         if (!/^[0-9A-Fa-f]{40}$/.test(license)) {
             throw new Error('Invalid license format');
         }
-        const player = this.chain.get('players').find({ license });
+        const player = this.chain.get('players').find({ license: license as License });
         if (!player.value()) throw new Error('Player not found in database');
         player.assign({ hwids: [] }).value();
         this.db.writeFlag(SavePriority.HIGH);

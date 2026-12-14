@@ -32,6 +32,9 @@ export default async function CFGEditorFiles(ctx: any) {
     }
 
     const dataPath = txConfig.server.dataPath;
+    if (!dataPath) {
+        return ctx.send({ error: 'Server data path not configured.' });
+    }
     const requestedFile = ctx.query.file;
 
     //If a file is requested, return its contents

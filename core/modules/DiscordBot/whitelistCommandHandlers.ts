@@ -114,6 +114,6 @@ export const handleWhitelistReviewReaction = (message: BridgeMessage) => {
         action === 'approve'
             ? `Whitelist application approved via reaction.`
             : `Whitelist application denied via reaction.`;
-    logDiscordAdminAction(adminName, replyMessage, `whitelist.thread.${action}`);
+    logDiscordAdminAction(adminName, replyMessage, `whitelist.request.${action}`);
     return buildSuccessResponse({ reply: buildReply('success', replyMessage) });
 };

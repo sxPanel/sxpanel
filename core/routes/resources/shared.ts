@@ -81,8 +81,7 @@ export const getAllowedResourceRoots = (): string[] => {
 };
 
 export type ResourceDownloadPathValidation =
-    | { ok: true; resourceRoot: string }
-    | { ok: false; error: string; status: number };
+    { ok: true; resourceRoot: string } | { ok: false; error: string; status: number };
 
 /**
  * Validates that a resource directory is safe to zip (not system_resources, under allowed roots).
@@ -204,12 +203,10 @@ export function processResources(
 }
 
 export type FetchResourceReportResult =
-    | { ok: true; resources: RawResourceReportEntry[] }
-    | { ok: false; error: string };
+    { ok: true; resources: RawResourceReportEntry[] } | { ok: false; error: string };
 
 export type ResolveResourceDownloadResult =
-    | { ok: true; resourceRoot: string }
-    | { ok: false; error: string; status: number };
+    { ok: true; resourceRoot: string } | { ok: false; error: string; status: number };
 
 const DEFAULT_REPORT_TIMEOUT_MS = 1000;
 const REPORT_POLL_INTERVAL_MS = 100;
@@ -289,7 +286,6 @@ export const findResourceDownloadPathOnDisk = async (resourceName: string): Prom
     for await (const entry of glob(`**/${resourceName}`, {
         cwd: resourcesRoot,
         withFileTypes: true,
-        followSymlinks: false,
         exclude: globExclude,
     })) {
         if (typeof entry === 'string' || entry.isSymbolicLink() || !entry.isDirectory()) {

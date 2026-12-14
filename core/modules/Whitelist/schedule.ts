@@ -3,7 +3,10 @@ import type { WhitelistSchedule } from '@shared/whitelistTypes';
 /**
  * Returns whether whitelist applications are open for the current moment.
  */
-export function isApplicationsOpen(scheduleConfig: WhitelistSchedule = txConfig.whitelist.schedule, date = new Date()) {
+export function isApplicationsOpen(
+    scheduleConfig: Readonly<WhitelistSchedule> = txConfig.whitelist.schedule as WhitelistSchedule,
+    date = new Date(),
+) {
     if (!scheduleConfig.enabled || !scheduleConfig.windows.length) {
         return true;
     }

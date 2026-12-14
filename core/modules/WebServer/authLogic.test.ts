@@ -126,6 +126,7 @@ vi.stubGlobal('txConfig', {
 const mockSessTools = (sessData?: any): SessToolsType => ({
     get: () => sessData,
     set: vi.fn(),
+    regenerate: vi.fn(),
     destroy: vi.fn(),
 });
 

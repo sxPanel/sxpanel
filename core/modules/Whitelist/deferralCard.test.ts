@@ -56,6 +56,19 @@ describe('renderDeferralCard', () => {
         expect(html).toContain('You are not whitelisted to join this server.');
     });
 
+    it('shows the player name without color codes, and escaped', async () => {
+        const html = await renderDeferralCard({
+            scenario: 'whitelist_pending',
+            title: 'Hi {playerName}',
+            body: 'Hello {playerName}',
+            requestId: 'R1',
+            playerName: '^1Red^7Name<b>',
+        });
+        expect(html).toContain('RedName');
+        expect(html).not.toContain('^1');
+        expect(html).not.toContain('<b>');
+    });
+
     it('uses ban scenario template', async () => {
         const html = await renderDeferralCard({
             scenario: 'ban_permanent',

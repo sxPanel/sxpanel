@@ -6,7 +6,8 @@ import { FxMonitorHealth } from '@shared/enums';
  */
 export const isHttpHealthCheckDisabled = () => {
     const value = txConfig.restarter.disableHealthCheck;
-    return value === true || value === 'true';
+    //NOTE: older configs may have stored it as a string
+    return value === true || String(value) === 'true';
 };
 
 /**

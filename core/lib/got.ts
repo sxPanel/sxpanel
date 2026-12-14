@@ -73,7 +73,7 @@ const DEFAULT_RETRY_LIMIT = 2;
 //override `localAddress`. A fresh Agent is only created for calls that explicitly
 //provide their own `localAddress` (including `undefined`, to bypass the bound one).
 const boundDispatcher = txHostConfig.netInterface
-    ? new Agent({ connect: { localAddress: txHostConfig.netInterface } })
+    ? new Agent({ connect: { localAddress: txHostConfig.netInterface } as Agent.Options['connect'] })
     : undefined;
 const unboundDispatcher = new Agent();
 
@@ -82,7 +82,9 @@ const backoffMs = (attempt: number) => Math.min(250 * 2 ** attempt, 5000);
 
 function resolveDispatcher(opts: GotOptions): Dispatcher | undefined {
     if ('localAddress' in opts) {
-        return opts.localAddress ? new Agent({ connect: { localAddress: opts.localAddress } }) : unboundDispatcher;
+        return opts.localAddress
+            ? new Agent({ connect: { localAddress: opts.localAddress } as Agent.Options['connect'] })
+            : unboundDispatcher;
     }
     return boundDispatcher;
 }
@@ -189,8 +191,12 @@ async function performRequest(url: string | URL, opts: GotOptions, method: 'GET'
     return res;
 }
 
-async function toResponseLike(url: string | URL, opts: GotOptions): Promise<GotResponseLike> {
-    const res = await performRequest(url, opts, 'GET');
+async function toResponseLike(
+    url: string | URL,
+    opts: GotOptions,
+    method: 'GET' | 'POST' = 'GET',
+): Promise<GotResponseLike> {
+    const res = await performRequest(url, opts, method);
     const body = await res.text();
     return {
         statusCode: res.status,
@@ -213,9 +219,9 @@ type GotChainablePromise = Promise<GotResponseLike> & {
  * once regardless of which access pattern is used, since both derive from the same
  * memoized underlying request.
  */
-function chainableFor(url: string | URL, opts: GotOptions): GotChainablePromise {
+function chainableFor(url: string | URL, opts: GotOptions, method: 'GET' | 'POST' = 'GET'): GotChainablePromise {
     let cached: Promise<GotResponseLike> | undefined;
-    const load = () => (cached ??= toResponseLike(url, opts));
+    const load = () => (cached ??= toResponseLike(url, opts, method));
 
     const promise = load() as GotChainablePromise;
     promise.json = async <T = any>(): Promise<T> => {
@@ -235,9 +241,8 @@ function got(url: string | URL, opts: GotOptions = {}): GotChainablePromise {
 
 got.get = (url: string | URL, opts: GotOptions = {}): GotChainablePromise => chainableFor(url, opts);
 
-got.post = async (url: string | URL, opts: GotOptions = {}): Promise<void> => {
-    await performRequest(url, opts, 'POST');
-};
+//NOTE: chainable like got.get, call sites use `await got.post(...).json()`
+got.post = (url: string | URL, opts: GotOptions = {}): GotChainablePromise => chainableFor(url, opts, 'POST');
 
 got.stream = (url: string | URL, opts: GotOptions = {}): PassThrough => {
     const output = new PassThrough();

@@ -70,7 +70,13 @@ setTimeout(() => {
     setInterval(() => {
         const now = Date.now();
         if (now - hdTimer > loopElapsedLimit) {
-            console.majorMultilineError(['Major VPS freeze/lag detected!', 'THIS IS NOT AN ERROR CAUSED BY SXPANEL!']);
+            const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+            const mem = process.memoryUsage();
+            console.majorMultilineError([
+                'Major VPS freeze/lag detected!',
+                'THIS IS NOT AN ERROR CAUSED BY SXPANEL!',
+                `Memory: rss ${mb(mem.rss)}, heap ${mb(mem.heapUsed)}/${mb(mem.heapTotal)}`,
+            ]);
         }
         hdTimer = now;
     }, loopInterval);

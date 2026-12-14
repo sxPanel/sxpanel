@@ -28,7 +28,8 @@ import type {
     IntercomFeedbackReq,
     PlayerTicketSummary,
 } from '@shared/ticketApiTypes';
-import type { TicketActivityEntry } from '@shared/ticketApiTypes';
+import type { TicketActivityEntry, TicketPlayerRef } from '@shared/ticketApiTypes';
+import cleanPlayerName from '@shared/cleanPlayerName';
 const console = consoleFactory(modulename);
 
 //Consts
@@ -492,16 +493,32 @@ export const ticketsScreenshot = async (ctx: InitializedCtx) => {
 
 // - -  Intercom handlers - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
+const cleanRefName = (name: unknown) => cleanPlayerName(typeof name === 'string' ? name : '').displayName;
+const cleanRefs = (refs: TicketPlayerRef[] | undefined) =>
+    Array.isArray(refs) ? refs.map((ref) => ({ ...ref, name: cleanRefName(ref?.name) })) : refs;
+
+/**
+ * Returns the ticket request with every player name cleaned the same way as in the playerlist.
+ */
+export const normalizeTicketPlayerNames = (data: IntercomTicketCreateReq): IntercomTicketCreateReq => ({
+    ...data,
+    reporter: { ...data.reporter, name: cleanRefName(data.reporter.name) },
+    targets: cleanRefs(data.targets) ?? [],
+    nearbyPlayers: cleanRefs(data.nearbyPlayers),
+});
+
 /**
  * ticketCreate intercom - Player files a new ticket
  */
-export const ticketCreate = async (data: IntercomTicketCreateReq): Promise<ApiCreateTicketResp> => {
+export const ticketCreate = async (rawData: IntercomTicketCreateReq): Promise<ApiCreateTicketResp> => {
     if (!txConfig.gameFeatures.reportsEnabled) {
         return { error: 'Reports are disabled.' };
     }
-    if (typeof data.reporter?.license !== 'string' || typeof data.reporter?.name !== 'string') {
+    if (typeof rawData.reporter?.license !== 'string' || typeof rawData.reporter?.name !== 'string') {
         return { error: 'Invalid reporter data.' };
     }
+    //Names come straight from GetPlayerName, so strip color/format codes (^1, ~r~) like everywhere else
+    const data = normalizeTicketPlayerNames(rawData);
     if (typeof data.description !== 'string' || !data.description.trim().length) {
         return { error: 'Description is required.' };
     }

@@ -846,7 +846,7 @@ export default class AddonManager {
         delete this.config.approved[addonId];
         this.saveConfig(this.config);
         this.broadcastReloadEvent(addonId, 'reloaded');
-        return { success: true, stoppedNow: !wasRunning || addon.state !== 'running' };
+        return { success: true, stoppedNow: true };
     }
 
     /**

@@ -14,10 +14,17 @@ import {
     getConfigDefaults,
 } from './configParser';
 import { ListOf } from './schema/utils';
-import { CCLOG_VERSION, ConfigChangelogEntry, ConfigChangelogFileSchema, truncateConfigChangelog } from './changelog';
+import {
+    CCLOG_VERSION,
+    ConfigChangelogEntry,
+    ConfigChangelogFileSchema,
+    appendConfigChangelog,
+    truncateConfigChangelog,
+} from './changelog';
 import { UpdateConfigKeySet } from './utils';
 import { CONFIG_VERSION } from './consts';
 import { getConfigChangeLogActionDefinition } from '@shared/systemLogTypes';
+import { BAN_REJECTION_MESSAGE_MAX_LENGTH } from '@shared/consts';
 const console = consoleFactory(modulename);
 
 //Types
@@ -36,6 +43,16 @@ export { CONFIG_VERSION };
  * Module to handle the configuration file, validation, defaults and retrieval.
  * The setup is fully sync, as nothing else can start without the config.
  */
+/**
+ * Returns the raw length of a saved ban rejection message that is over the limit, or null.
+ * The bootstrap fixer truncates such values, so this is how we know to warn the admin.
+ */
+export const getOverlongRejectionMessageLength = (configItems: { scope: string; key: string; value: unknown }[]) => {
+    const item = configItems.find((i) => i.scope === 'banlist' && i.key === 'rejectionMessage');
+    if (typeof item?.value !== 'string' || item.value.length <= BAN_REJECTION_MESSAGE_MAX_LENGTH) return null;
+    return item.value.length;
+};
+
 export default class ConfigStore /*does not extend TxModuleBase*/ {
     //Statics
     public static readonly Schema = ConfigSchemas_v2;
@@ -53,6 +70,7 @@ export default class ConfigStore /*does not extend TxModuleBase*/ {
     private storedConfigs: PartialTxConfigs;
     private activeConfigs: TxConfigs;
     private changelog: ConfigChangelogEntry[] = [];
+    private overlongRejectionMessageLength: number | null = null;
 
     constructor() {
         //Check lock file to prevent starting twice the same config file
@@ -106,6 +124,7 @@ export default class ConfigStore /*does not extend TxModuleBase*/ {
         //Parse & validate
         try {
             const configItems = parseConfigFileData(fileData);
+            this.overlongRejectionMessageLength = getOverlongRejectionMessageLength(configItems);
             if (!configItems.length) console.verbose.debug('Empty configuration file.');
             const config = bootstrapConfigProcessor(configItems, ConfigSchemas_v2, ConfigStore.SchemaDefaults);
             this.unknownConfigs = config.unknown;
@@ -134,7 +153,22 @@ export default class ConfigStore /*does not extend TxModuleBase*/ {
         //Load changelog
         setImmediate(() => {
             this.loadChangelog();
+            this.warnOverlongRejectionMessage();
         });
+    }
+
+    /**
+     * Warns the admin (console + system log) that a saved rejection message was truncated on load.
+     * It repeats on each boot until the message is edited and saved within the limit.
+     */
+    private warnOverlongRejectionMessage() {
+        if (this.overlongRejectionMessageLength === null) return;
+        const msg =
+            `The Ban Rejection Message was ${this.overlongRejectionMessageLength} characters, ` +
+            `over the ${BAN_REJECTION_MESSAGE_MAX_LENGTH} character limit, so it was truncated. ` +
+            'Review it in Settings > Bans and save it again.';
+        console.warn(msg);
+        txCore.logger.system.writeSystem('CONFIG', msg, 'config');
     }
 
     /**
@@ -154,8 +188,6 @@ export default class ConfigStore /*does not extend TxModuleBase*/ {
     /**
      * Returns the changelog
      * TODO: add filters to be used in pages like ban templates
-     * TODO: increase CCLOG_SIZE_LIMIT to a few hundred
-     * TODO: increase CCLOG_RETENTION to a year, or deprecate it in favor of a full log
      */
     public getChangelog() {
         return structuredClone(this.changelog);
@@ -193,7 +225,7 @@ export default class ConfigStore /*does not extend TxModuleBase*/ {
 
     /**
      * Logs changes to logger and changelog file
-     * FIXME: ignore banlist.templates? or join consequent changes?
+     * NOTE: consecutive saves by the same admin are merged (see appendConfigChangelog)
      */
     private logChanges(author: string, keysUpdated: string[]) {
         if (!keysUpdated.length) return;
@@ -209,12 +241,11 @@ export default class ConfigStore /*does not extend TxModuleBase*/ {
             });
         }
 
-        this.changelog.push({
+        this.changelog = appendConfigChangelog(this.changelog, {
             author,
             ts: Date.now(),
             keys: keysUpdated,
         });
-        this.changelog = truncateConfigChangelog(this.changelog);
         setImmediate(async () => {
             try {
                 const json = JSON.stringify({

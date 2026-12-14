@@ -10,7 +10,7 @@ vi.stubGlobal('txConfig', {
 
 suite('authentication/self', () => {
     beforeEach(() => {
-        txConfig.general.requireAdminTwoFactor = false;
+        (txConfig as any).general.requireAdminTwoFactor = false;
     });
 
     it('should return the admin auth data', async () => {
@@ -31,7 +31,7 @@ suite('authentication/self', () => {
     });
 
     it('should reject NUI auth when 2FA is required but not enabled', async () => {
-        txConfig.general.requireAdminTwoFactor = true;
+        (txConfig as any).general.requireAdminTwoFactor = true;
         const { ctx, sentData } = createMockCtx({
             adminName: 'staff',
             permissions: ['players.ban'],
@@ -50,7 +50,7 @@ suite('authentication/self', () => {
     });
 
     it('should reject NUI auth for master when 2FA is required but not enabled', async () => {
-        txConfig.general.requireAdminTwoFactor = true;
+        (txConfig as any).general.requireAdminTwoFactor = true;
         const { ctx, sentData } = createMockCtx({
             adminName: 'master',
             permissions: ['all_permissions'],
@@ -69,7 +69,7 @@ suite('authentication/self', () => {
     });
 
     it('should still return web session auth data when 2FA is required but not enabled', async () => {
-        txConfig.general.requireAdminTwoFactor = true;
+        (txConfig as any).general.requireAdminTwoFactor = true;
         const { ctx, sentData } = createMockCtx({
             adminName: 'staff',
             permissions: ['players.ban'],

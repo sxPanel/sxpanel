@@ -102,6 +102,7 @@ suite('DiscordBot moderationCommands', () => {
 
         const response = await handleModerationCommand(
             {
+                type: 'moderationCommand',
                 command: 'warn',
                 requesterId: '123456789012345678',
                 memberRoles: ['discord-role-admin'],
@@ -124,6 +125,7 @@ suite('DiscordBot moderationCommands', () => {
 
         const response = await handleModerationCommand(
             {
+                type: 'moderationCommand',
                 command: 'warn',
                 requesterId: '123456789012345678',
                 searchId: 'discord:123456789012345678',
@@ -148,6 +150,7 @@ suite('DiscordBot moderationCommands', () => {
 
         const response = await handleModerationCommand(
             {
+                type: 'moderationCommand',
                 command: 'kick',
                 requesterId: '123456789012345678',
                 searchId: 'serverid:4',
@@ -184,6 +187,7 @@ suite('DiscordBot moderationCommands', () => {
 
         const response = await handleModerationCommand(
             {
+                type: 'moderationCommand',
                 command: 'unban',
                 requesterId: '123456789012345678',
                 searchId: 'license:target',
@@ -209,6 +213,7 @@ suite('DiscordBot moderationCommands', () => {
 
         const response = await handleModerationCommand(
             {
+                type: 'moderationCommand',
                 command: 'notes',
                 action: 'view',
                 requesterId: '123456789012345678',
@@ -251,6 +256,7 @@ suite('DiscordBot moderationCommands', () => {
 
         const response = await handleModerationCommand(
             {
+                type: 'moderationCommand',
                 command: 'history',
                 requesterId: '123456789012345678',
                 searchId: 'license:target',

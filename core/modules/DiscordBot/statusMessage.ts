@@ -7,9 +7,9 @@ import {
     assembleDiscordEmbedMessage,
     buildPlayerListPlaceholderDataFromPlayers,
     playerListInlineSeparatorFallback,
-    type MockPlayer,
     type PlainObject,
 } from '@shared/discordEmbedPreview/processEmbed';
+import type { MockPlayer } from '@shared/discordEmbedPreview/mockPlayers';
 import { getDisplayPlayerCount } from '@lib/fxserver/httpHealthCheck';
 import { translateDiscord } from './discordLocale';
 
@@ -52,6 +52,11 @@ const parseServerEndpoint = (value: string | null | undefined) => {
 const buildPlayerListPlaceholderData = (embedConfigJson: PlainObject, requestedPage = 1) => {
     const players = txCore.fxPlayerlist.getPlayerList() as MockPlayer[];
     return buildPlayerListPlaceholderDataFromPlayers(embedConfigJson, players, msg, requestedPage);
+};
+
+const cfgString = (obj: PlainObject | undefined, key: string) => {
+    const value = obj?.[key];
+    return typeof value === 'string' ? value : undefined;
 };
 
 const buildPlaceholders = (rawEmbedJson: string, embedConfigJson: PlainObject, playerListPage = 1) => {
@@ -135,14 +140,14 @@ const buildPlaceholders = (rawEmbedJson: string, embedConfigJson: PlainObject, p
     }
 
     if (fxMonitorStatus.health === FxMonitorHealth.ONLINE) {
-        placeholders.statusString = embedConfigJson?.onlineString ?? t('status.online');
-        placeholders.statusColor = embedConfigJson?.onlineColor ?? '#0BA70B';
+        placeholders.statusString = cfgString(embedConfigJson, 'onlineString') ?? t('status.online');
+        placeholders.statusColor = cfgString(embedConfigJson, 'onlineColor') ?? '#0BA70B';
     } else if (fxMonitorStatus.health === FxMonitorHealth.PARTIAL) {
-        placeholders.statusString = embedConfigJson?.partialString ?? t('status.partial');
-        placeholders.statusColor = embedConfigJson?.partialColor ?? '#FFF100';
+        placeholders.statusString = cfgString(embedConfigJson, 'partialString') ?? t('status.partial');
+        placeholders.statusColor = cfgString(embedConfigJson, 'partialColor') ?? '#FFF100';
     } else if (fxMonitorStatus.health === FxMonitorHealth.OFFLINE) {
-        placeholders.statusString = embedConfigJson?.offlineString ?? t('status.offline');
-        placeholders.statusColor = embedConfigJson?.offlineColor ?? '#A70B28';
+        placeholders.statusString = cfgString(embedConfigJson, 'offlineString') ?? t('status.offline');
+        placeholders.statusColor = cfgString(embedConfigJson, 'offlineColor') ?? '#A70B28';
     }
 
     return {

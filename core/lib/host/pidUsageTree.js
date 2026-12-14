@@ -23,7 +23,7 @@ export default async (pid) => {
         if (targetPids.has(proc.pid)) {
             result[proc.pid] = {
                 cpu: proc.cpu,
-                memory: proc.mem_rss,
+                memory: proc.memRss * 1024, //systeminformation reports KB, consumers expect bytes
                 ppid: proc.parentPid,
                 timestamp: Date.now(),
             };

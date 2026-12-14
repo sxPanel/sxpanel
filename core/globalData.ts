@@ -122,13 +122,15 @@ if (!fxsVerParsed.valid) {
 //builds bypass it entirely. JS runtime capability is a separate, orthogonal concern - checked
 //directly via process.versions.node (the actual embedded Node) rather than a guessed build
 //number, so this stays correct regardless of which FXServer build ships which Node version.
+//Node 18/20 are EOL and the build/CI targets Node 22.
+const minNodeMajor = 22;
 const nodeMajor = Number(process.versions.node.split('.')[0]);
-if (Number.isNaN(nodeMajor) || nodeMajor < 18) {
+if (Number.isNaN(nodeMajor) || nodeMajor < minNodeMajor) {
     fatalError.GlobalData(9, [
         'This FXServer build ships a JS runtime too old to run sxPanel.',
         ['Current FXServer version', String(fxsVerParsed.build ?? nativeVars.fxsVersion)],
         ['Node version', process.versions.node],
-        ['Minimum required Node version', '18'],
+        ['Minimum required Node version', String(minNodeMajor)],
         'Please update your FXServer to a newer version.',
     ]);
 }
@@ -159,7 +161,10 @@ if (!isNodeBrotliPatched) {
 //@ts-ignore esbuild/vite replaces this identifier with a real string literal at build time
 const txaVersion = String(TX_RELEASE_VERSION);
 if (!txaVersion || txaVersion === 'undefined') {
-    fatalError.GlobalData(3, ['sxPanel version not set - this looks like a broken/dev build.', ['Detected version', txaVersion]]);
+    fatalError.GlobalData(3, [
+        'sxPanel version not set - this looks like a broken/dev build.',
+        ['Detected version', txaVersion],
+    ]);
 }
 
 //Get citizen Root / FXServer install path

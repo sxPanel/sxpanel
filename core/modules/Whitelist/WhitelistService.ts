@@ -2,6 +2,7 @@ const modulename = 'Whitelist:Service';
 import cleanPlayerName from '@shared/cleanPlayerName';
 import type { PlayerIdsObjectType } from '@shared/otherTypes';
 import type { WhitelistWorkflow } from '@shared/whitelistTypes';
+import type { License } from '@shared/brandedTypes';
 import playerResolver from '@lib/player/playerResolver';
 import { now } from '@lib/misc';
 import consoleFactory from '@lib/console';
@@ -26,7 +27,8 @@ export type WhitelistJoinContext = {
 export function getActiveWorkflow(): WhitelistWorkflow | undefined {
     const workflows = txConfig.whitelist.workflows ?? [];
     const activeId = txConfig.whitelist.activeWorkflowId;
-    return workflows.find((w) => w.id === activeId) ?? workflows[0];
+    //NOTE: config values are deep-readonly, callers only read from the workflow
+    return (workflows.find((w) => w.id === activeId) ?? workflows[0]) as WhitelistWorkflow | undefined;
 }
 
 async function buildRejectionReason(
@@ -51,7 +53,7 @@ function emitWhitelistEvent(
     return eventId;
 }
 
-async function resolveDiscordProfile(discordId?: string) {
+async function resolveDiscordProfile(discordId?: string | null): Promise<{ tag?: string; avatar?: string }> {
     if (!discordId || !txCore.discordBot.isClientReady) return {};
     try {
         return await txCore.discordBot.resolveMemberProfile(discordId);
@@ -99,7 +101,7 @@ function consumePreApprovals(
         player.setWhitelist(true);
     } else if (validIdsObject.license) {
         txCore.database.players.register({
-            license: validIdsObject.license,
+            license: validIdsObject.license as License,
             ids: validIdsArray,
             hwids: validHwidsArray,
             displayName,
@@ -110,11 +112,14 @@ function consumePreApprovals(
         });
     }
 
-    txCore.database.whitelist.removeManyApplications({ license: validIdsObject.license, status: 'pending' });
+    txCore.database.whitelist.removeManyApplications({
+        license: validIdsObject.license ?? undefined,
+        status: 'pending',
+    });
 
     emitWhitelistEvent('entry.consumed', {
         identifier: pending[0].identifier,
-        license: validIdsObject.license,
+        license: validIdsObject.license ?? undefined,
         meta: { workflowId: workflow.id },
     });
 
@@ -280,7 +285,7 @@ async function checkLicenseWorkflow(
     try {
         const player = playerResolver(null, null, ctx.validIdsObject.license);
         const dbData = player.getDbData();
-        if (dbData?.tsWhitelisted) {
+        if (dbData && dbData.tsWhitelisted) {
             return { allow: true };
         }
     } catch {
@@ -366,7 +371,7 @@ async function checkLicenseWorkflow(
  * Evaluates whether a connecting player passes the active whitelist workflow.
  */
 export async function evaluateJoin(ctx: WhitelistJoinContext): Promise<WhitelistJoinResult> {
-    const pending = txCore.addonManager?.consumePendingAddonDeferral(ctx.validIdsObject.license);
+    const pending = txCore.addonManager?.consumePendingAddonDeferral(ctx.validIdsObject.license ?? undefined);
     if (pending) {
         return {
             allow: false,
@@ -374,8 +379,8 @@ export async function evaluateJoin(ctx: WhitelistJoinContext): Promise<Whitelist
                 scenario: pending.scenarioId,
                 body: pending.customMessage ?? '',
                 playerName: pending.playerName ?? ctx.playerName,
-                license: ctx.validIdsObject.license,
-                discordId: ctx.validIdsObject.discord,
+                license: ctx.validIdsObject.license ?? undefined,
+                discordId: ctx.validIdsObject.discord ?? undefined,
                 identifiers: ctx.validIdsArray,
             }),
         };

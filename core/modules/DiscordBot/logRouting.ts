@@ -55,7 +55,9 @@ type ServerMenuEventData = {
 };
 
 const routeLabelByKey = new Map(discordLogRouteDefinitions.map((route) => [route.key, route.label]));
-const menuCommandById = new Map(discordMenuCommandDefinitions.map((command) => [command.id, command]));
+const menuCommandById = new Map<string, (typeof discordMenuCommandDefinitions)[number]>(
+    discordMenuCommandDefinitions.map((command) => [command.id, command]),
+);
 
 const systemLogRouteByCategory: Record<SystemLogCategory, DiscordLogRouteKey> = {
     action: 'system.action',

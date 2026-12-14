@@ -60,8 +60,6 @@ export const zipResourceDir = async (
 
             withFileTypes: true,
 
-            followSymlinks: false,
-
             exclude: GLOB_EXCLUDE_PATTERNS,
         })) {
             if (typeof entry !== 'string' && entry.isSymbolicLink()) {

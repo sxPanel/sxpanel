@@ -3,7 +3,7 @@ import consoleFactory from '@lib/console';
 import consts from '@shared/consts';
 const console = consoleFactory(modulename);
 import { Next } from 'koa';
-import { CtxWithSession } from '../ctxTypes';
+import { CtxWithSession, CtxWithVars } from '../ctxTypes';
 import { isIpAddressLocal } from '@lib/host/isIpAddressLocal';
 import { cachePanelPublicUrlFromCtx } from '@lib/panelPublicUrl';
 
@@ -54,7 +54,7 @@ const ctxVarsMw = (ctx: CtxWithSession, next: Next) => {
 
     //Injecting vars and continuing
     ctx.txVars = txVars;
-    cachePanelPublicUrlFromCtx(ctx);
+    cachePanelPublicUrlFromCtx(ctx as CtxWithVars);
     return next();
 };
 

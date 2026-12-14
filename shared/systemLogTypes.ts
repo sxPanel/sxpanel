@@ -582,6 +582,12 @@ export const systemLogActionDefinitions = [
         description: 'Remove the current ticket claim.',
     },
     {
+        id: 'whitelist.bulk.import',
+        category: 'action',
+        label: 'Bulk Import Whitelist',
+        description: 'Import many whitelist approval entries at once.',
+    },
+    {
         id: 'whitelist.approval.add',
         category: 'action',
         label: 'Add Whitelist Approval',
@@ -633,7 +639,20 @@ export const systemLogActionDefinitions = [
         id: 'selfUpdate.apply',
         category: 'command',
         label: 'Apply sxPanel Update',
-        description: 'Apply a downloaded sxPanel (monitor resource) update.',
+        description:
+            'Install a downloaded sxPanel (monitor resource) update: restart now, schedule, or on next restart.',
+    },
+    {
+        id: 'selfUpdate.rollback',
+        category: 'command',
+        label: 'Roll Back sxPanel',
+        description: 'Stage the previously installed sxPanel version for reinstall.',
+    },
+    {
+        id: 'selfUpdate.cancel',
+        category: 'command',
+        label: 'Cancel sxPanel Update Restart',
+        description: 'Cancel a scheduled or pending sxPanel update install.',
     },
     {
         id: 'selfUpdate.download',

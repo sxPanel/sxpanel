@@ -305,7 +305,7 @@ const handleFxserverCard: CardHandler = async (inputConfig, sendTypedResp) => {
             type: 'error',
             title: 'Server Data Folder Error',
             md: true,
-            msg: emsg(error2),
+            msg: emsg(error),
         });
     }
 

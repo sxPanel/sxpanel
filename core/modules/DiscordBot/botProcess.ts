@@ -1,4 +1,5 @@
-import { ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import { ChildProcessByStdio, spawn } from 'node:child_process';
+import type { Readable } from 'node:stream';
 import { existsSync, lstatSync, mkdirSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
@@ -57,7 +58,7 @@ export default class BotProcess {
     readonly #preferredBotDir = path.join(txEnv.txaPath, 'bot');
     readonly #fallbackBotDir = path.resolve(txEnv.txaPath, '..', 'bot');
     readonly #options: BotProcessOptions;
-    #proc: ChildProcessWithoutNullStreams | undefined;
+    #proc: ChildProcessByStdio<null, Readable, Readable> | undefined;
     #worker: Worker | undefined;
     #restartDelayMs = INITIAL_RESTART_DELAY_MS;
     #restartTimer: NodeJS.Timeout | undefined;

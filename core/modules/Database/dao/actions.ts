@@ -1,4 +1,5 @@
 import { DbInstance, SavePriority } from '../instance';
+import type { ActionId } from '@shared/brandedTypes';
 import {
     DatabaseActionBanType,
     DatabaseActionKickType,
@@ -123,7 +124,11 @@ export default class ActionsDao {
         if (typeof actionId !== 'string' || !actionId.length) throw new Error('Invalid actionId.');
 
         //Performing search
-        const a = this.chain.get('actions').find({ id: actionId }).cloneDeep().value();
+        const a = this.chain
+            .get('actions')
+            .find({ id: actionId as ActionId })
+            .cloneDeep()
+            .value();
         return typeof a === 'undefined' ? null : a;
     }
 
@@ -186,7 +191,11 @@ export default class ActionsDao {
             // Fetch actions by ID and apply custom filter
             const results: T[] = [];
             for (const actionId of matchingActionIds) {
-                const action = this.chain.get('actions').find({ id: actionId }).cloneDeep().value();
+                const action = this.chain
+                    .get('actions')
+                    .find({ id: actionId as ActionId })
+                    .cloneDeep()
+                    .value();
                 if (!action) continue;
 
                 // Apply custom filter
@@ -345,7 +354,10 @@ export default class ActionsDao {
         if (typeof actionId !== 'string' || !actionId.length) throw new Error('Invalid actionId.');
 
         try {
-            const action = this.chain.get('actions').find({ id: actionId }).value();
+            const action = this.chain
+                .get('actions')
+                .find({ id: actionId as ActionId })
+                .value();
             if (!action) throw new Error(`action not found`);
             if (action.type !== 'warn') throw new Error(`action is not a warn`);
             action.acked = true;
@@ -368,7 +380,10 @@ export default class ActionsDao {
         }
 
         try {
-            const action = this.chain.get('actions').find({ id: actionId }).value();
+            const action = this.chain
+                .get('actions')
+                .find({ id: actionId as ActionId })
+                .value();
             if (!action) throw new Error('action not found');
             if (action.type !== 'ban') throw new Error('action is not a ban');
             if (action.revocation) throw new Error('action is already revoked');
@@ -397,7 +412,10 @@ export default class ActionsDao {
         if (allowedTypes !== true && !Array.isArray(allowedTypes)) throw new Error('Invalid allowedTypes.');
 
         try {
-            const action = this.chain.get('actions').find({ id: actionId }).value();
+            const action = this.chain
+                .get('actions')
+                .find({ id: actionId as ActionId })
+                .value();
 
             if (!action) throw new Error(`action not found`);
             if (allowedTypes !== true && !allowedTypes.includes(action.type)) {
@@ -439,10 +457,17 @@ export default class ActionsDao {
         if (typeof actionId !== 'string' || !actionId.length) throw new Error('Invalid actionId.');
 
         try {
-            const action = this.chain.get('actions').find({ id: actionId }).cloneDeep().value();
+            const action = this.chain
+                .get('actions')
+                .find({ id: actionId as ActionId })
+                .cloneDeep()
+                .value();
             if (!action) throw new Error('action not found');
             this.removeFromIndex(action); // Remove from indexes
-            this.chain.get('actions').remove({ id: actionId }).value();
+            this.chain
+                .get('actions')
+                .remove({ id: actionId as ActionId })
+                .value();
             this.db.writeFlag(SavePriority.HIGH);
             return action;
         } catch (error) {

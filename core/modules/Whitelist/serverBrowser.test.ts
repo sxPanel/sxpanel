@@ -36,25 +36,25 @@ describe('serverBrowser', () => {
     });
 
     it('resolves instructions from deferral when whitelist is disabled and explicit is empty', () => {
-        txConfig.whitelist.enabled = false;
+        (txConfig as any).whitelist.enabled = false;
         expect(resolveServerBrowserInstructions('', false)).toContain('whitelisted');
     });
 
     it('uses default instructions when whitelist is enabled and explicit is empty', () => {
-        txConfig.whitelist.enabled = true;
+        (txConfig as any).whitelist.enabled = true;
         expect(resolveServerBrowserInstructions('', true)).toContain('allowlist');
     });
 
     it('emits Cfx allowlist convars when whitelist is enabled', () => {
-        txConfig.whitelist.enabled = true;
+        (txConfig as any).whitelist.enabled = true;
         const convars = getCfxAllowlistConvars();
         expect(convars).toContainEqual(['set', 'sv_appearAllowlisted', 'true']);
         expect(convars.some((c) => c[1] === 'sv_allowlistInstructions')).toBe(true);
     });
 
     it('disables padlock when whitelist is disabled', () => {
-        txConfig.whitelist.enabled = false;
-        txConfig.whitelist.appearInServerBrowser = true;
+        (txConfig as any).whitelist.enabled = false;
+        (txConfig as any).whitelist.appearInServerBrowser = true;
         const convars = getCfxAllowlistConvars();
         expect(convars).toEqual([
             ['set', 'sv_appearAllowlisted', 'false'],

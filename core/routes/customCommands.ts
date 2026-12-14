@@ -31,7 +31,7 @@ export async function getCustomCommands(ctx: AuthedCtx) {
     }
 
     return sendTypedResp({
-        commands: txConfig.gameFeatures.customCommands,
+        commands: txConfig.gameFeatures.customCommands as CustomCommand[],
         menuEnabled: txConfig.gameFeatures.menuEnabled,
         serverOnline: !!txCore.fxRunner.child?.isAlive,
     });
@@ -72,7 +72,10 @@ export async function saveCustomCommands(ctx: AuthedCtx) {
     const commands = bodyResult.data.commands;
 
     //Console commands and server events can do anything a console admin can, so they require that permission
-    const privilegedChanges = getChangedPrivilegedCommands(txConfig.gameFeatures.customCommands, commands);
+    const privilegedChanges = getChangedPrivilegedCommands(
+        txConfig.gameFeatures.customCommands as CustomCommand[],
+        commands,
+    );
     if (privilegedChanges.length && !ctx.admin.hasPermission('console.write')) {
         const list = privilegedChanges.map((name) => `/${name}`).join(', ');
         return sendTypedResp({

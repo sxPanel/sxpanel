@@ -80,12 +80,58 @@ export type PanelReleaseInfo = {
     releaseUrl: string;
     zipUrl: string;
     shaUrl: string;
+    /** Release notes (GitHub markdown) */
+    notes?: string;
+    publishedAt?: string;
+};
+
+/**
+ * How a downloaded sxPanel update gets applied once it's sitting in the staging folder.
+ * - now: stop the server, install into the monitor folder, relaunch FXServer.
+ * - scheduled: same as "now", but at a set time with in-game/Discord countdown warnings.
+ * - manual: a background script installs the files as soon as the admin closes FXServer;
+ *           the admin starts it again themselves.
+ */
+export type PanelUpdateApplyMode = 'now' | 'scheduled' | 'manual';
+
+export type PanelUpdateRestartPlan = { mode: 'scheduled'; scheduledTs: number } | { mode: 'manual' } | undefined;
+
+export type PanelUpdateApplyReq = {
+    mode: PanelUpdateApplyMode;
+    /** Required for mode=scheduled. Minutes from now (1 - 1440). */
+    delayMinutes?: number;
+};
+
+/** A version change detected at boot (update or rollback). */
+export type PanelLastUpdate = {
+    from: string;
+    to: string;
+    ts: number;
+    isRollback: boolean;
+};
+
+/** Post-update checklist shown on the Panel Update page. */
+export type PanelUpdateHealth = {
+    panel: 'online';
+    gameServer: 'online' | 'partial' | 'offline' | 'stopped';
+    discordBot: 'ready' | 'starting' | 'error' | 'disabled';
 };
 
 export type PanelUpdateListResp = {
     currentVersion: string;
     latestRelease?: PanelReleaseInfo;
     updateStatus: FxUpdateStatus;
+    /** Version currently sitting in the staging folder, ready to install. */
+    stagedVersion?: string;
+    /** True when the staged version is the previous install (a rollback). */
+    stagedIsRollback: boolean;
+    /** Version kept from the last update, available for rollback. */
+    previousVersion?: string;
+    restartPlan: PanelUpdateRestartPlan;
+    isWindows: boolean;
+    /** Set for 24h after an update or rollback was installed. */
+    lastUpdate?: PanelLastUpdate;
+    health: PanelUpdateHealth;
 };
 
 export type ThemeType = {
@@ -123,6 +169,8 @@ export type InjectedTxConsts = {
     fxsIsGen9: boolean;
     txaVersion: string;
     txaOutdated: UpdateDataType;
+    /** Set for 24h after an sxPanel update or rollback was installed. */
+    panelLastUpdate?: PanelLastUpdate;
 
     serverTimezone: string;
     isWindows: boolean;
