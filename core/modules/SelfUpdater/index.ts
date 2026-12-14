@@ -89,8 +89,8 @@ export default class SelfUpdater {
 
     /**
      * Queries GitHub for the latest sxPanel release and compares it against the running version.
-     * NOTE: uses the releases list (not /releases/latest) because sxPanel is currently shipping
-     * prerelease ("-Beta") tags, which GitHub's "latest" endpoint deliberately excludes.
+     * NOTE: uses the releases list (not /releases/latest) so prerelease tags are still seen,
+     * since GitHub's "latest" endpoint excludes them. This keeps beta installs able to update to 1.0.
      */
     async checkForUpdate(): Promise<PanelReleaseInfo | undefined> {
         try {
