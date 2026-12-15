@@ -12,6 +12,7 @@ import {
 } from '@lib/player/playerTags';
 import { emsg } from '@shared/emsg';
 import { SYM_SYSTEM_AUTHOR } from '@lib/symbols';
+import { looksLikeGeneratedName, resolveCfxreName } from '@lib/player/generatedName';
 import { PlayerlistEventSchema } from './playerlistEventSchemas';
 const console = consoleFactory(modulename);
 
@@ -317,6 +318,33 @@ export default class FxPlayerlist {
     /**
      * Handler for all txAdminPlayerlistEvent structured trace events
      */
+    /**
+     * Replaces an FXServer-generated name (e.g. "sleepyturtle724") with the Cfx.re forum username.
+     * Best effort: on any failure the original name is kept.
+     */
+    #replaceGeneratedName(player: ServerPlayer, mutex: string) {
+        resolveCfxreName(player.ids)
+            .then((realName) => {
+                if (!realName || !player.isConnected) return;
+                const oldName = player.displayName;
+                if (!looksLikeGeneratedName(oldName)) return; //renamed meanwhile
+                if (!player.updateName(realName)) return;
+                txCore.logger.server.write(
+                    [
+                        {
+                            type: 'playerNameChanged',
+                            src: player.netid,
+                            ts: Date.now(),
+                            data: { oldName, newName: player.displayName },
+                        },
+                    ],
+                    mutex,
+                );
+                this.broadcastPlayerlistState();
+            })
+            .catch(() => {});
+    }
+
     async handleServerEvents(payload: unknown, mutex: string) {
         const parsed = PlayerlistEventSchema.safeParse(payload);
         if (!parsed.success) {
@@ -369,6 +397,9 @@ export default class FxPlayerlist {
                     license: svPlayer.license,
                     ids: svPlayer.ids,
                 });
+                if (looksLikeGeneratedName(svPlayer.displayName)) {
+                    this.#replaceGeneratedName(svPlayer, mutex);
+                }
                 if (hasDiscordManagedTagMappings() && svPlayer.isRegistered) {
                     refreshPlayerDiscordTags(svPlayer)
                         .then((changed) => {
