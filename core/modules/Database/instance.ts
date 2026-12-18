@@ -1,7 +1,6 @@
 const modulename = 'Database';
 import fsp from 'node:fs/promises';
-import type { ExpChain } from 'lodash';
-import * as lodash from 'lodash-es';
+import lodash, { type ExpChain } from 'lodash';
 import { Low, Adapter } from 'lowdb';
 import { TextFile } from 'lowdb/node';
 import { txDevEnv, txEnv } from '@core/globalData';

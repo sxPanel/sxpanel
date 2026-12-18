@@ -109,7 +109,7 @@ const phaseLabel = (t: TFn, phase: PanelUpdateListResp['updateStatus']['phase'])
 
 function StatusSection({ data, onReset }: { data: PanelUpdateListResp; onReset: () => void }) {
     const { t } = useLocale();
-    const { updateStatus } = data;
+    const updateStatus = data.updateStatus ?? { phase: 'idle' as const };
     if (updateStatus.phase === 'idle' || updateStatus.phase === 'extracted') return null;
 
     return (
@@ -471,7 +471,8 @@ export default function SelfUpdaterPage() {
         );
     }
 
-    const { currentVersion, updateStatus, previousVersion, restartPlan } = data;
+    const { currentVersion, previousVersion, restartPlan } = data;
+    const updateStatus = data.updateStatus ?? { phase: 'idle' as const };
     const isBusy =
         updateStatus.phase !== 'idle' && updateStatus.phase !== 'error' && updateStatus.phase !== 'extracted';
 
