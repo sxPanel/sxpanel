@@ -81,6 +81,7 @@ export class DbInstance {
     obj: DatabaseObjectType | undefined = undefined;
     #writePending: SavePriority = SavePriority.STANDBY;
     #writeBatchDepth = 0;
+    #isWriting = false;
     #deferredWritePriority: SavePriority | null = null;
     lastWrite: number = 0;
     isReady: boolean = false;
@@ -198,9 +199,9 @@ export class DbInstance {
     /**
      * Writes the database to the disk if pending.
      */
-    public handleShutdown() {
+    public async handleShutdown(): Promise<void> {
         if (this.#writePending !== SavePriority.STANDBY) {
-            this.writeDatabase();
+            await this.writeDatabase();
         }
     }
 
@@ -262,13 +263,17 @@ export class DbInstance {
     private async checkWriteNeeded() {
         //Check if the database is ready
         if (!this.obj) return;
+        //Don't start a second write while a slow one is still running
+        if (this.#isWriting) return;
 
         const timeStart = Date.now();
         const sinceLastWrite = timeStart - this.lastWrite;
 
         if (this.#writePending === SavePriority.HIGH || sinceLastWrite > SAVE_CONFIG[this.#writePending].interval) {
             const writeTime = new TimeCounter();
-            await this.writeDatabase();
+            const saved = await this.writeDatabase();
+            //Keep the pending flag set on failure so the next tick retries
+            if (!saved) return;
             const timeElapsed = writeTime.stop();
             this.#writePending = SavePriority.STANDBY;
             this.lastWrite = timeStart;
@@ -280,13 +285,20 @@ export class DbInstance {
     /**
      * Writes the database to the disk NOW
      * NOTE: separate function so it can also be called by the shutdown handler
+     * @returns true if the write succeeded
      */
-    private async writeDatabase() {
+    private async writeDatabase(): Promise<boolean> {
+        if (!this.obj) return false;
+        this.#isWriting = true;
         try {
-            await this.obj?.write();
+            await this.obj.write();
+            return true;
         } catch (error) {
             console.error(`Failed to save players database with error: ${emsg(error)}`);
             console.verbose.dir(error);
+            return false;
+        } finally {
+            this.#isWriting = false;
         }
     }
 }

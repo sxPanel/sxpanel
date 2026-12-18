@@ -37,7 +37,7 @@ type HostStatusType = {
  */
 export default class TxManager {
     public deployer: Deployer | null = null;
-    private readonly moduleShutdownHandlers: (() => void)[] = [];
+    private readonly moduleShutdownHandlers: (() => void | Promise<void>)[] = [];
     public isShuttingDown = false;
     public readonly txRuntime = new TxRuntimeMetrics();
     private lastStatusBroadcastJson: string | undefined;
@@ -111,7 +111,7 @@ export default class TxManager {
     /**
      * Adds a handler to be run when sxPanel gets a SIG* event
      */
-    public addShutdownHandler(handler: () => void) {
+    public addShutdownHandler(handler: () => void | Promise<void>) {
         this.moduleShutdownHandlers.push(handler);
     }
 
