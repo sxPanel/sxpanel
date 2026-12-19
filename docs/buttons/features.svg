@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="130" height="42" viewBox="0 0 130 42">
+  <title>All features</title>
+  <rect x=".5" y=".5" width="129" height="41" rx="7" fill="#142035" stroke="#344b69"/>
+  <path transform="translate(13 11)" d="M2 2h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM12 12h6v6h-6z" fill="none" stroke="#93c5fd" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="41" y="26" fill="#eff6ff" font-family="Arial, sans-serif" font-size="14" font-weight="bold">All features</text>
+</svg>

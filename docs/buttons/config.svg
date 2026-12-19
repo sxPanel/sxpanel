@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="146" height="42" viewBox="0 0 146 42">
+  <title>Configuration</title>
+  <rect x=".5" y=".5" width="145" height="41" rx="7" fill="#142035" stroke="#344b69"/>
+  <path transform="translate(13 11)" d="M2 6h5m4 0h7M2 14h10m4 0h2M7 4h4v4H7zM12 12h4v4h-4z" fill="none" stroke="#93c5fd" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="41" y="26" fill="#eff6ff" font-family="Arial, sans-serif" font-size="14" font-weight="bold">Configuration</text>
+</svg>

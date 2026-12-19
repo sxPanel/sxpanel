@@ -1,36 +1,31 @@
 <p align="center">
-    <img src="banner.png" alt="sxPanel" width="600">
+  <a href="https://sxpanel.org"><img src="monitor.svg" width="100%" alt="sxPanel — Your server, in real time. FiveM + RedM"></a>
 </p>
 
 <p align="center">
-    <b>A full-featured web panel & in-game menu to manage and monitor your FiveM/RedM server.</b>
+  <a href="https://github.com/sxPanel/sxpanel/blob/main/LICENSE"><img src="https://img.shields.io/github/license/sxPanel/sxpanel?style=flat-square&color=blue&cacheSeconds=3600" alt="License"></a>
+  <a href="https://github.com/sxPanel/sxpanel/releases"><img src="https://img.shields.io/github/v/release/sxPanel/sxpanel?style=flat-square&color=green" alt="Release"></a>
+  <a href="https://github.com/sxPanel/sxpanel/stargazers"><img src="https://img.shields.io/github/stars/sxPanel/sxpanel?style=flat-square" alt="Stars"></a>
+  <a href="https://discord.gg/hUM3pQeGFc"><img src="https://img.shields.io/badge/Discord-Join-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Discord"></a>
+  <a href="https://sxpanel.org/docs"><img src="https://img.shields.io/badge/docs-sxpanel.org-blue?style=flat-square" alt="Docs"></a>
 </p>
 
 <p align="center">
-    <a href="https://github.com/Snipzil/sxpanel/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Snipzil/sxpanel?style=flat-square&color=blue&cacheSeconds=3600" alt="License"></a>
-    <a href="https://github.com/Snipzil/sxpanel/releases"><img src="https://img.shields.io/github/v/release/Snipzil/sxpanel?style=flat-square&color=green" alt="Release"></a>
-    <a href="https://github.com/Snipzil/sxpanel/stargazers"><img src="https://img.shields.io/github/stars/Snipzil/sxpanel?style=flat-square" alt="Stars"></a>
-    <a href="https://discord.gg/hUM3pQeGFc"><img src="https://img.shields.io/badge/Discord-Join-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Discord"></a>
-    <a href="https://sxpanel.org/docs"><img src="https://img.shields.io/badge/docs-sxpanel.org-blue?style=flat-square" alt="Docs"></a>
+  <strong>Manage your FiveM or RedM server from the web and in game.</strong><br>
+  Run commands and track player activity in your browser. Handle reports in game.
 </p>
 
 <p align="center">
-    <a href="https://sxpanel.org">Website</a> •
-    <a href="https://sxpanel.org/docs">Documentation</a> •
-    <a href="https://sxpanel.org/docs/quick-start">Quick Start</a> •
-    <a href="https://discord.gg/hUM3pQeGFc">Discord</a> •
-    <a href="https://github.com/Snipzil/sxpanel/releases">Releases</a> •
-    <a href="CONTRIBUTING.md">Contributing</a>
+  <a href="https://github.com/sxPanel/sxpanel/releases"><img src="buttons/download.svg" alt="Download sxPanel" height="42"></a>
+  <a href="https://sxpanel.org/docs/quick-start"><img src="buttons/quick-start.svg" alt="Quick start" height="42"></a>
+  <a href="https://sxpanel.org/docs"><img src="buttons/docs.svg" alt="Documentation" height="42"></a>
+  <a href="https://discord.gg/hUM3pQeGFc"><img src="buttons/discord.svg" alt="Discord" height="42"></a>
+  <a href="CONTRIBUTING.md"><img src="buttons/contribute.svg" alt="Contribute" height="42"></a>
 </p>
 
----
+[![sxPanel Insights showing player activity and memory usage over time](insights.webp)](insights.webp)
 
-**sxPanel** is a full overhaul built on top of [txAdmin](https://github.com/tabarra/txAdmin) — designed as a **drop-in replacement** with full compatibility for existing txAdmin servers, databases, and configurations.
-
-> **Migrating?** Just replace the `monitor` folder in your FXServer artifacts with the sxPanel build. Existing `txData` directories work without modification.
-
-<!-- Replace with an actual screenshot of your panel -->
-<!-- <p align="center"><img src="screenshot.png" alt="sxPanel Dashboard" width="800"></p> -->
+> **Migrating from txAdmin?** Keep your existing `txData` directory and server configuration. Replace only the bundled admin resource, `monitor` on standard FXServer or `txadmin` on FiveM Enhanced. [See the installation steps](#get-started).
 
 ## Highlights
 
@@ -105,36 +100,42 @@
 </tr>
 </table>
 
-**Plus:** Recipe-based server deployer (<60s) with GitHub token support & headless CLI • Artifact management • Scheduled restarts with postponable temp schedules • Report system with Discord notifications • 30+ languages • [Full feature list →](https://sxpanel.org/docs/features)
+### Deployment and automation
 
-## Quick Start
+- Deploy a server from a recipe using the web panel or headless CLI, with GitHub token support.
+- Manage FXServer artifacts and schedule restarts. Postpone a restart or set a temporary schedule.
+- Route player reports to Discord and choose from 30+ interface languages.
 
-**1.** Download the [latest release](https://github.com/Snipzil/sxpanel/releases).
+<p align="center">
+  <a href="https://sxpanel.org/docs/features"><img src="buttons/features.svg" alt="All features" height="42"></a>
+  <a href="https://sxpanel.org/docs/configuration"><img src="buttons/config.svg" alt="Configuration" height="42"></a>
+  <a href="https://sxpanel.org/docs/events-api"><img src="buttons/events.svg" alt="Events API" height="42"></a>
+  <a href="security.md"><img src="buttons/security.svg" alt="Security and telemetry" height="42"></a>
+</p>
 
-**2.** Replace the `monitor/` folder in your FXServer artifacts with the sxPanel build.
+## Get started
 
-**3.** Start FXServer **without** `+exec server.cfg` — sxPanel starts automatically.
+Stop FXServer and back up your existing data before replacing the admin resource.
 
-**4.** Open the URL shown in the console to set up your account and server.
+Choose the [release archive](https://github.com/sxPanel/sxpanel/releases) that matches your FXServer build.
 
-> See the [Configuration docs](https://sxpanel.org/docs/configuration) for environment variables and advanced options.
-> Listen to sxPanel server events in your resources with the [Events API](https://sxpanel.org/docs/events-api).
-> Script error telemetry and anti-dump detection: see [Security & Telemetry](security.md).
+| FXServer build | Download | Folder to replace |
+| --- | --- | --- |
+| Standard (gen8) | `monitor.zip` | `citizen/system_resources/monitor` |
+| FiveM Enhanced (gen9, experimental) | `txadmin.zip` | `system_resources/txadmin` |
+
+1. Extract the archive and replace the folder shown above. Keep its name unchanged.
+2. Start FXServer **without** `+exec server.cfg`.
+3. Open the URL printed in the console. On first launch, follow the prompts to link your account and set up your server.
+
+See the [installation guide](https://sxpanel.org/docs/quick-start) for requirements and platform-specific instructions.
 
 ## Contributing
 
-We welcome contributions! Please read our [Contributing Guide](CONTRIBUTING.md) before getting started.
+Read the [contributing guide](CONTRIBUTING.md) for local setup and build instructions. Please discuss larger changes in [Discord](https://discord.gg/hUM3pQeGFc) first and target the `dev` branch with pull requests.
 
-- All PRs target the `dev` branch
-- Join the [Discord](https://discord.gg/hUM3pQeGFc) before starting significant work
-- See the [Contributing Guide](CONTRIBUTING.md) for build & dev setup
+## License and credits
 
-## License
+sxPanel is a fork of [txAdmin](https://github.com/tabarra/txAdmin), originally created by [tabarra](https://github.com/tabarra). Maintained by [snipz](https://github.com/Snipzil) and [contributors](https://github.com/sxPanel/sxpanel/graphs/contributors) under the [MIT License](../LICENSE).
 
-[MIT](LICENSE) — Originally created by [tabarra](https://github.com/tabarra) as [txAdmin](https://github.com/tabarra/txAdmin).
-
----
-
-<p align="center">
-    <sub>Built with ❤️ by <a href="https://github.com/Snipzil">snipz</a> and <a href="https://github.com/Snipzil/sxpanel/graphs/contributors">contributors</a></sub>
-</p>
+[![snipz.dev](signature.svg)](https://snipz.dev)
