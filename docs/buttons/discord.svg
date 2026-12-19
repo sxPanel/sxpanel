@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="106" height="42" viewBox="0 0 106 42">
+  <title>Discord</title>
+  <rect x=".5" y=".5" width="105" height="41" rx="7" fill="#142035" stroke="#344b69"/>
+  <path transform="translate(13 11)" d="M2 3h16v11H9l-5 4v-4H2ZM6 8h.2M10 8h.2M14 8h.2" fill="none" stroke="#93c5fd" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="41" y="26" fill="#eff6ff" font-family="Arial, sans-serif" font-size="14" font-weight="bold">Discord</text>
+</svg>

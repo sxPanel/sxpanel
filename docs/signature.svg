@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="132" viewBox="0 0 1200 132">
+  <title>sxPanel by snipz.dev</title>
+  <defs>
+    <linearGradient id="blue">
+      <stop stop-color="#3054b5"/>
+      <stop offset=".5" stop-color="#8edcff"/>
+      <stop offset="1" stop-color="#5365ec"/>
+    </linearGradient>
+    <path id="wave" d="M-600 0 Q-450 -46 -300 0 T0 0 T300 0 T600 0 T900 0 T1200 0 T1500 0 T1800 0"/>
+  </defs>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .flow { animation: drift 18s linear infinite }
+      .back { animation: drift 24s linear infinite reverse }
+      .cursor { animation: blink 1.6s steps(2) infinite }
+    }
+    @keyframes drift { to { transform: translateX(600px) } }
+    @keyframes blink { 50% { opacity: 0 } }
+  </style>
+  <rect width="1200" height="132" rx="15" fill="#0c1422"/>
+  <g fill="none" stroke="url(#blue)" stroke-width="2">
+    <g transform="translate(0 106)"><use href="#wave" class="flow"/></g>
+    <g transform="translate(0 101) scale(1 .8)" opacity=".52"><use href="#wave" class="back"/></g>
+    <g transform="translate(0 104) scale(1 .6)" opacity=".28"><use href="#wave" class="flow"/></g>
+  </g>
+  <text x="600" y="56" text-anchor="middle" font-family="Consolas,monospace" font-size="29" fill="#eff6ff"><tspan fill="#8ebaff">&gt; </tspan>snipz.dev<tspan class="cursor" fill="#8ebaff">_</tspan></text>
+</svg>
