@@ -63,8 +63,8 @@ export default class Database {
     /**
      * Graceful shutdown handler - passing down to the db instance
      */
-    public handleShutdown() {
-        this.#db.handleShutdown();
+    public handleShutdown(): Promise<void> {
+        return this.#db.handleShutdown();
     }
 
     /** @see DbInstance.beginWriteBatch */

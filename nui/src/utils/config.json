@@ -10,7 +10,7 @@
         "projectName": "Context Loading...",
         "maxClients": 48,
         "switchPageKey": "Tab",
-        "sxPanelVersion": "1.0.1",
+        "sxPanelVersion": "1.0.2",
         "alignRight": false,
         "tagDefinitions": [],
         "reportsEnabled": true

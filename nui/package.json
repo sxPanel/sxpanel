@@ -1,6 +1,6 @@
 {
     "name": "sxpanel-nui",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "description": "The NUI package contains all the in-game interface (menu and warn page) of sxPanel.",
     "main": "index.js",
     "type": "module",

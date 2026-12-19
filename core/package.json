@@ -1,6 +1,6 @@
 {
     "name": "sxpanel-core",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "description": "The core package is the backend of sxPanel and handles running fxserver and the web server and every other internal backend stuff.",
     "type": "module",
     "scripts": {
