@@ -83,6 +83,8 @@ describe('lib/got (undici wrapper)', () => {
     });
 
     afterAll(async () => {
+        //Drop keep-alive sockets (and the deliberately slow /slow request) so close() doesn't wait on them.
+        server.closeAllConnections();
         await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
     });
 
