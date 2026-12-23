@@ -280,6 +280,8 @@ export default async function SendDiagnosticsReport(ctx: AuthedCtx) {
     // itself, so it decompresses the body regardless of the header being absent.
     const requestOptions = {
         retry: { limit: 1 },
+        //Bundles can be several MB, the default 5s is too short on slow uplinks.
+        timeout: { request: 60_000 },
         body: gzippedBody,
         headers: {
             'content-type': 'application/octet-stream',

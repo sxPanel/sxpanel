@@ -31,6 +31,8 @@ export interface GotOptions {
     retry?: GotRetryOpts;
     headers?: Record<string, string>;
     json?: unknown;
+    /** Raw request body, sent as-is. Set the content-type through `headers`. Ignored when `json` is set. */
+    body?: string | Uint8Array;
     localAddress?: string;
     maxRedirects?: number;
     followRedirect?: boolean;
@@ -51,10 +53,12 @@ export interface GotResponseLike {
 
 export class HTTPError extends Error {
     code?: string;
-    constructor(message: string, code?: string) {
+    response?: GotResponseLike;
+    constructor(message: string, code?: string, response?: GotResponseLike) {
         super(message);
         this.name = 'HTTPError';
         this.code = code;
+        this.response = response;
     }
 }
 
@@ -175,28 +179,30 @@ async function performRequest(url: string | URL, opts: GotOptions, method: 'GET'
         headers['Content-Type'] = 'application/json';
     }
 
+    const requestBody = opts.json !== undefined ? JSON.stringify(opts.json) : opts.body;
+
     const buildInit = () => ({
         method,
         headers,
         redirect,
         dispatcher,
         signal: AbortSignal.timeout(timeoutMs),
-        ...(opts.json !== undefined ? { body: JSON.stringify(opts.json) } : {}),
+        ...(requestBody !== undefined ? { body: requestBody } : {}),
     });
 
     const res = await fetchWithRetry(url, buildInit, retryLimit);
     if (opts.throwHttpErrors !== false && !isAcceptableResponse(res, redirect)) {
-        throw new HTTPError(`Response code ${res.status} (${res.statusText})`);
+        //Callers read the server's error message from `error.response`, like in the original got.
+        throw new HTTPError(
+            `Response code ${res.status} (${res.statusText})`,
+            undefined,
+            await readResponse(res).catch(() => undefined),
+        );
     }
     return res;
 }
 
-async function toResponseLike(
-    url: string | URL,
-    opts: GotOptions,
-    method: 'GET' | 'POST' = 'GET',
-): Promise<GotResponseLike> {
-    const res = await performRequest(url, opts, method);
+async function readResponse(res: Response): Promise<GotResponseLike> {
     const body = await res.text();
     return {
         statusCode: res.status,
@@ -205,6 +211,14 @@ async function toResponseLike(
         url: res.url,
         body,
     };
+}
+
+async function toResponseLike(
+    url: string | URL,
+    opts: GotOptions,
+    method: 'GET' | 'POST' = 'GET',
+): Promise<GotResponseLike> {
+    return readResponse(await performRequest(url, opts, method));
 }
 
 type GotChainablePromise = Promise<GotResponseLike> & {
