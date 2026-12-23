@@ -68,6 +68,18 @@ describe('lib/got (undici wrapper)', () => {
                     res.writeHead(200);
                     res.end(JSON.stringify({ received: true }));
                 });
+            } else if (url.pathname === '/post-raw' && req.method === 'POST') {
+                const chunks: Buffer[] = [];
+                req.on('data', (chunk) => chunks.push(chunk));
+                req.on('end', () => {
+                    res.writeHead(200, { 'Content-Type': 'application/json' });
+                    res.end(
+                        JSON.stringify({
+                            base64: Buffer.concat(chunks).toString('base64'),
+                            contentType: req.headers['content-type'],
+                        }),
+                    );
+                });
             } else if (url.pathname === '/post-fail' && req.method === 'POST') {
                 res.writeHead(400);
                 res.end('bad request');
@@ -104,6 +116,18 @@ describe('lib/got (undici wrapper)', () => {
         expect(resp.body).toBe(JSON.stringify({ hello: 'world' }));
         expect(resp.headers['content-type']).toContain('application/json');
         expect(resp.url).toBe(`${baseUrl}/json`);
+    });
+
+    it('sends a raw binary body unchanged', async () => {
+        const body = Buffer.from([0x1f, 0x8b, 0x00, 0xff, 0x80]);
+        const headers = { 'content-type': 'application/octet-stream' };
+        const received = await got.post(`${baseUrl}/post-raw`, { body, headers }).json();
+        expect(received).toEqual({ base64: body.toString('base64'), contentType: 'application/octet-stream' });
+    });
+
+    it('exposes the response on HTTPError', async () => {
+        const err = await got.post(`${baseUrl}/post-fail`, { json: {} }).catch((e) => e);
+        expect(err.response).toMatchObject({ statusCode: 400, body: 'bad request' });
     });
 
     it('throws HTTPError on non-2xx by default', async () => {
