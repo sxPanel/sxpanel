@@ -8,6 +8,7 @@ import xssInstancer from '@lib/xss';
 import { Unit } from 'humanize-duration';
 import consoleFactory from '@lib/console';
 import { TimeCounter } from '@modules/Metrics/statsUtils';
+import { looksLikeGeneratedName, resolveCfxreName } from '@lib/player/generatedName';
 import { evaluateJoin } from '@modules/Whitelist/WhitelistService';
 import { getDeferralScenarioTemplate, renderDeferralCard } from '@modules/Whitelist/deferralCard';
 import { templateHasVisualLayout } from '@shared/deferralCardLayout';
@@ -48,16 +49,23 @@ export default async function PlayerCheckJoin(ctx: InitializedCtx) {
     ) {
         return sendTypedResp({ error: 'Invalid request.' });
     }
-    const { playerName, playerIds, playerHwids } = ctx.request.body;
+    const { playerName: rawPlayerName, playerIds, playerHwids } = ctx.request.body;
 
     //Validating body data
-    if (typeof playerName !== 'string') return sendTypedResp({ error: 'playerName should be an string.' });
+    if (typeof rawPlayerName !== 'string') return sendTypedResp({ error: 'playerName should be an string.' });
     if (!Array.isArray(playerIds)) return sendTypedResp({ error: 'playerIds should be an array.' });
     const { validIdsArray, validIdsObject } = parsePlayerIds(playerIds);
     if (validIdsArray.length < 1)
         return sendTypedResp({ error: 'Identifiers array must contain at least 1 valid identifier.' });
     if (!Array.isArray(playerHwids)) return sendTypedResp({ error: 'playerHwids should be an array.' });
     const { validHwidsArray } = filterPlayerHwids(playerHwids);
+
+    //FXServer hands out generated names (eg "sleepyturtle724") for some accounts, try to get the real one
+    let playerName: string = rawPlayerName;
+    if (looksLikeGeneratedName(rawPlayerName)) {
+        const realName = await resolveCfxreName(validIdsArray);
+        if (realName) playerName = realName;
+    }
 
     try {
         // If ban checking enabled

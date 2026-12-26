@@ -348,7 +348,12 @@ async function checkLicenseWorkflow(
             'action',
             { actionId: 'whitelist.application.create' },
         );
-        txCore.discordBot.notifyWhitelistApplicationCreated(applicationId, ctx.validIdsObject.license, displayName);
+        txCore.discordBot.notifyWhitelistApplicationCreated(
+            applicationId,
+            ctx.validIdsObject.license,
+            displayName,
+            ctx.validIdsArray,
+        );
         txCore.fxRunner.sendEvent('whitelistRequest', {
             action: 'requested',
             playerName: displayName,

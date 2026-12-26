@@ -359,6 +359,34 @@ const createTicketThread = async (msg, client) => {
     return { threadId: target.id };
 };
 
+const buildWhitelistApplicantBody = (msg) => {
+    const lines = [`**Player:** ${msg.playerName}`];
+    const ids = Array.isArray(msg.identifiers) ? msg.identifiers : [];
+    const byType = (type) =>
+        ids.filter((id) => typeof id === 'string' && id.startsWith(`${type}:`)).map((id) => id.slice(type.length + 1));
+
+    for (const discordId of byType('discord')) {
+        if (/^\d{5,25}$/.test(discordId)) lines.push(`**Discord:** <@${discordId}> (\`${discordId}\`)`);
+    }
+    for (const steamHex of byType('steam')) {
+        let link = '';
+        try {
+            link = ` ([profile](https://steamcommunity.com/profiles/${BigInt(`0x${steamHex}`).toString()}))`;
+        } catch {
+            /* not a valid hex steam id */
+        }
+        lines.push(`**Steam:** \`${steamHex}\`${link}`);
+    }
+    for (const fivemId of byType('fivem')) {
+        lines.push(`**Cfx.re:** \`${fivemId}\``);
+    }
+    for (const liveId of byType('live')) lines.push(`**Xbox:** \`${liveId}\``);
+    for (const xblId of byType('xbl')) lines.push(`**Xbox:** \`${xblId}\``);
+
+    lines.push(`**License:** \`${msg.license}\``);
+    return lines.join('\n');
+};
+
 const createWhitelistReviewThread = async (msg, client) => {
     const channel = await fetchChannel(
         client,
@@ -368,7 +396,7 @@ const createWhitelistReviewThread = async (msg, client) => {
     const messagePayload = buildCardMessage({
         accentColor: embedColors.info,
         title: `[${msg.applicationId}] Whitelist application`,
-        body: `**Player:** ${msg.playerName}\n**License:** \`${msg.license}\``,
+        body: buildWhitelistApplicantBody(msg),
         sections: [`Use \`/whitelist application ${msg.applicationId}\` to approve.`],
         footer: 'sxPanel Whitelist',
     });

@@ -30,7 +30,7 @@ export const resolveCfxreName = async (ids: string[]): Promise<string | null> =>
     let name: string | null = null;
     try {
         const res = await got(`https://forum.cfx.re/u/by-id/${fivemId}.json`, {
-            timeout: { request: 6000 },
+            timeout: { request: 4000 },
         }).json<any>();
         const username = res?.user?.username;
         if (typeof username === 'string' && username.length > 0) name = username;

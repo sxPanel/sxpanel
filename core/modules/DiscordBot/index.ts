@@ -1096,6 +1096,7 @@ export default class DiscordBot {
         applicationId: string,
         license: string,
         playerName: string,
+        identifiers: string[] = [],
     ): Promise<string | undefined> {
         if (!this.#bridgeServer?.isReady) return undefined;
 
@@ -1104,6 +1105,7 @@ export default class DiscordBot {
             applicationId,
             license,
             playerName,
+            identifiers,
         })) as { threadId?: string };
 
         return response?.threadId;
@@ -1112,12 +1114,17 @@ export default class DiscordBot {
     /**
      * Optional hook when a whitelist application is created (review channel thread support).
      */
-    notifyWhitelistApplicationCreated(applicationId: string, license: string, playerName: string) {
+    notifyWhitelistApplicationCreated(
+        applicationId: string,
+        license: string,
+        playerName: string,
+        identifiers: string[] = [],
+    ) {
         const workflow = getActiveWorkflow();
         const channelId = workflow?.discordReviewChannelId;
         if (!channelId || !this.isClientReady) return;
 
-        this.createWhitelistReviewThread(channelId, applicationId, license, playerName)
+        this.createWhitelistReviewThread(channelId, applicationId, license, playerName, identifiers)
             .then((threadId) => {
                 if (!threadId) return;
                 txCore.database.whitelist.updateApplication(license, { discordThreadId: threadId });
