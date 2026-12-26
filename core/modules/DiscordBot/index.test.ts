@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
     getDisplayPlayerCount: vi.fn(() => 0),
     getActiveWorkflow: vi.fn(),
     approveWhitelistRequest: vi.fn(),
+    approveApplicationsByIdentifier: vi.fn(),
     handleWhitelistThreadReaction: vi.fn(),
     discordTagMappingsTouchRoles: vi.fn(() => false),
     refreshPlayerDiscordTags: vi.fn(),
@@ -51,6 +52,7 @@ vi.mock('@modules/Whitelist/WhitelistService', () => ({
 
 vi.mock('@modules/Whitelist/requestActions', () => ({
     approveWhitelistRequest: mocks.approveWhitelistRequest,
+    approveApplicationsByIdentifier: mocks.approveApplicationsByIdentifier,
     handleWhitelistThreadReaction: mocks.handleWhitelistThreadReaction,
 }));
 
@@ -1018,6 +1020,7 @@ suite('DiscordBot bridge request dispatch', () => {
             'action',
             expect.objectContaining({ actionId: 'whitelist.approval.add' }),
         );
+        expect(mocks.approveApplicationsByIdentifier).toHaveBeenCalledWith('license:abc', 'Admin');
         expect(stringifyReplyComponents(response.reply)).toContain('Added whitelist approval for Test Player');
     });
 

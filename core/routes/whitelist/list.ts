@@ -87,16 +87,16 @@ async function handleApprovals(ctx: AuthedCtx) {
 async function handlePlayers(ctx: AuthedCtx) {
     const sendTypedResp = (data: ApiWhitelistPlayersResp) => ctx.send(data);
 
-    const activeEntries = txCore.database.whitelist
-        .findManyEntries((entry) => typeof entry.tsFirstConnect === 'number')
-        .sort((a, b) => (b.tsFirstConnect ?? 0) - (a.tsFirstConnect ?? 0));
+    //NOTE: includes approved players that have not joined yet
+    const allEntries = txCore.database.whitelist.findManyEntries().sort((a, b) => b.tsGranted - a.tsGranted);
 
-    let entries = activeEntries.map((entry) => ({
+    let entries = allEntries.map((entry) => ({
         name: entry.playerName,
         identifier: entry.identifier,
         tsApproved: entry.tsGranted,
         approvedBy: entry.grantedBy,
         source: entry.source,
+        tsFirstConnect: entry.tsFirstConnect,
     }));
 
     const searchString = ctx.request.query?.searchString;
@@ -126,7 +126,7 @@ async function handlePlayers(ctx: AuthedCtx) {
     const paginated = entries.slice(skip, skip + pageSize);
 
     return sendTypedResp({
-        cntTotal: activeEntries.length,
+        cntTotal: allEntries.length,
         cntFiltered: entries.length,
         totalPages: Math.ceil(entries.length / pageSize),
         currPage,

@@ -3,7 +3,11 @@ import { GenericApiResp } from '@shared/genericApiTypes';
 import { now } from '@lib/misc';
 import { parsePlayerId } from '@lib/player/idUtils';
 import { DatabaseWhitelistRequestsType } from '@modules/Database/databaseTypes';
-import { approveWhitelistRequest, denyWhitelistRequest } from '@modules/Whitelist/requestActions';
+import {
+    approveApplicationsByIdentifier,
+    approveWhitelistRequest,
+    denyWhitelistRequest,
+} from '@modules/Whitelist/requestActions';
 import { dispatchWhitelistWebhooks } from '@modules/Whitelist/webhooks';
 import consoleFactory from '@lib/console';
 import { AuthedCtx } from '@modules/WebServer/ctxTypes';
@@ -78,6 +82,7 @@ async function handleApprovals(ctx: AuthedCtx, action: any): Promise<GenericApiR
                 playerName,
                 adminName: ctx.admin.name,
             });
+            approveApplicationsByIdentifier(idlowerCased, ctx.admin.name);
         } catch (error) {
             return { error: `Failed to save wl approval: ${emsg(error)}` };
         }
@@ -130,7 +135,7 @@ async function handleRequests(ctx: AuthedCtx, action: any): Promise<GenericApiRe
             const filter = (req: DatabaseWhitelistRequestsType) => req.tsLastAttempt <= cutoff;
             const toDeny = txCore.database.whitelist.findManyRequests(filter);
             for (const req of toDeny) {
-                txCore.database.whitelist.updateApplication(req.license, {
+                txCore.database.whitelist.updateApplication(req.id, {
                     status: 'denied',
                     tsDecided: now(),
                     decidedBy: ctx.admin.name,

@@ -317,9 +317,10 @@ async function checkLicenseWorkflow(
     });
     if (existing.length) {
         applicationId = existing[0].id;
-        txCore.database.whitelist.updateApplication(ctx.validIdsObject.license, {
+        txCore.database.whitelist.updateApplication(applicationId, {
             playerDisplayName: displayName,
             playerPureName: pureName,
+            discordId: ctx.validIdsObject.discord ?? undefined,
             discordTag,
             discordAvatar,
             tsLastAttempt: ts,
@@ -331,6 +332,7 @@ async function checkLicenseWorkflow(
             workflowId: workflow.id,
             playerDisplayName: displayName,
             playerPureName: pureName,
+            discordId: ctx.validIdsObject.discord ?? undefined,
             discordTag,
             discordAvatar,
             tsCreated: ts,

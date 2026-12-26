@@ -111,7 +111,7 @@ export function WhitelistApprovalsPanel({ onCountChange }: WhitelistApprovalsPan
                 placeholder={t('panel.whitelist.search_players')}
                 countFiltered={filtered.length}
                 countTotal={approvals.length}
-                countNoun="pending"
+                countNoun="not joined yet"
                 footer={
                     canManage ? (
                         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -138,7 +138,7 @@ export function WhitelistApprovalsPanel({ onCountChange }: WhitelistApprovalsPan
                 {swr.isLoading ? (
                     <div className="text-muted-foreground flex flex-1 flex-col items-center justify-center gap-3 py-16">
                         <Loader2Icon className="text-primary size-8 animate-spin" />
-                        <p className="text-sm font-medium">Loading pending approvals…</p>
+                        <p className="text-sm font-medium">Loading approvals…</p>
                     </div>
                 ) : filtered.length === 0 ? (
                     <div className="text-muted-foreground flex flex-1 flex-col items-center justify-center gap-2 py-16">
@@ -148,12 +148,12 @@ export function WhitelistApprovalsPanel({ onCountChange }: WhitelistApprovalsPan
                             <ShieldCheckIcon className="size-10 opacity-50" />
                         )}
                         <p className="text-foreground text-sm font-semibold">
-                            {search ? 'No approvals match your search' : 'No pending approvals'}
+                            {search ? 'No approvals match your search' : 'No one is waiting to join'}
                         </p>
                         <p className="max-w-sm text-center text-xs">
                             {search
                                 ? 'Try another name, license, or staff member.'
-                                : 'Pre-approved identifiers are consumed automatically when the player connects.'}
+                                : 'Approved players who have not joined the server yet show up here.'}
                         </p>
                     </div>
                 ) : (

@@ -3,6 +3,7 @@ import useSWR from 'swr';
 import { useBackendApi } from '@/hooks/fetch';
 import { useAdminPerms } from '@/hooks/auth';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table';
 import { CopyIcon, DownloadIcon, Loader2Icon, SearchXIcon, Trash2Icon, UploadIcon, UsersIcon } from 'lucide-react';
@@ -81,6 +82,14 @@ function WhitelistedPlayerRow({ player, onRemoved }: { player: WhitelistEntry; o
                         </code>
                     </div>
                 </div>
+            </TableCell>
+            <TableCell className="px-3 py-2.5 align-middle whitespace-nowrap">
+                <Badge variant="outline" className="border-success/35 bg-success/12 text-success-inline">
+                    {t('panel.whitelist.status.approved')}
+                </Badge>
+                {player.tsFirstConnect === undefined ? (
+                    <span className="text-muted-foreground ml-2 text-xs">{t('panel.whitelist.status.not_joined')}</span>
+                ) : null}
             </TableCell>
             <TableCell className="text-muted-foreground px-3 py-2.5 align-middle text-sm">
                 {player.approvedBy || <span className="italic opacity-70">unknown</span>}
@@ -254,7 +263,7 @@ export function WhitelistPlayersPanel({ onCountChange }: WhitelistPlayersPanelPr
                         <p className="max-w-sm text-center text-xs">
                             {debouncedSearch
                                 ? 'Try a different name, license, or staff member.'
-                                : 'Approved players appear here after they join the server.'}
+                                : 'Players appear here as soon as they are approved.'}
                         </p>
                     </div>
                 ) : (
@@ -265,6 +274,9 @@ export function WhitelistPlayersPanel({ onCountChange }: WhitelistPlayersPanelPr
                                     <TableRow className="border-border/50 bg-card/95 hover:bg-card/95 border-b shadow-sm backdrop-blur-md">
                                         <th className="text-muted-foreground/60 px-3 py-2.5 text-left text-[11px] font-semibold tracking-widest uppercase">
                                             Player
+                                        </th>
+                                        <th className="text-muted-foreground/60 px-3 py-2.5 text-left text-[11px] font-semibold tracking-widest uppercase">
+                                            {t('panel.whitelist.status.header')}
                                         </th>
                                         <th className="text-muted-foreground/60 px-3 py-2.5 text-left text-[11px] font-semibold tracking-widest uppercase">
                                             Approved by

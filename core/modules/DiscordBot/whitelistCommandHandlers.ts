@@ -1,6 +1,10 @@
 import { now } from '@lib/misc';
 import { emsg } from '@shared/emsg';
-import { approveWhitelistRequest, handleWhitelistThreadReaction } from '@modules/Whitelist/requestActions';
+import {
+    approveApplicationsByIdentifier,
+    approveWhitelistRequest,
+    handleWhitelistThreadReaction,
+} from '@modules/Whitelist/requestActions';
 import { resolveAdminPermission } from './bridgePermissions';
 import {
     buildDeniedReply,
@@ -40,6 +44,7 @@ export const handleWhitelistCommand = (message: BridgeMessage) => {
                 playerName: message.playerName,
                 adminName,
             });
+            approveApplicationsByIdentifier(message.identifier, adminName);
         } catch (error) {
             return buildFailedReply(
                 'danger',
