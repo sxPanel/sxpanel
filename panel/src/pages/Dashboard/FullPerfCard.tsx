@@ -16,9 +16,8 @@ import {
     isPerfChartApiSuccess,
     processPerfLog,
 } from './chartingUtils';
-import { PERF_SERIES_COLORS } from './drawFullPerfChart';
+import { PERF_OVERLAY_COLORS, PERF_SERIES_COLORS } from './drawFullPerfChart';
 import { dashPlayerHistoryAtom, dashServerStatsAtom, useThrottledSetCursor } from './dashboardHooks';
-import { useIsDarkMode } from '@/hooks/theme';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { useSetAtom } from 'jotai';
@@ -34,7 +33,6 @@ type FullPerfChartProps = {
     apiDataAge: number;
     width: number;
     height: number;
-    isDarkMode: boolean;
     showPlayerCount: boolean;
     showFxsMemory: boolean;
     showNodeMemory: boolean;
@@ -123,7 +121,6 @@ const FullPerfChart = memo(
         apiDataAge,
         width,
         height,
-        isDarkMode,
         showPlayerCount,
         showFxsMemory,
         showNodeMemory,
@@ -148,10 +145,12 @@ const FullPerfChart = memo(
         //Process data only once
         const processedData = useMemo(() => {
             if (!isPerfChartApiSuccess(apiData)) return null;
-            const parsed = processPerfLog(apiData.threadPerfLog, (threadPerf) => {
-                const bucketTicketsEstimatedTime = getBucketTicketsEstimatedTime(apiData.boundaries);
-                return getTimeWeightedHistogram(threadPerf.buckets, bucketTicketsEstimatedTime);
-            });
+            const bucketTicketsEstimatedTime = getBucketTicketsEstimatedTime(apiData.boundaries);
+            const parsed = processPerfLog(
+                apiData.threadPerfLog,
+                (threadPerf) => getTimeWeightedHistogram(threadPerf.buckets, bucketTicketsEstimatedTime),
+                apiDataAge,
+            );
             if (!parsed) return null;
 
             return {
@@ -190,7 +189,6 @@ const FullPerfChart = memo(
                     setRenderError: (error) => dispatchRender({ type: 'drawError', error }),
                     size: { width, height },
                     margins,
-                    isDarkMode,
                     threadName,
                     boundaries: apiData.boundaries,
                     showPlayerCount,
@@ -282,9 +280,13 @@ function LegendDot({ color, label }: { color: string; label: string }) {
 function PerfSeriesLegend({
     threadName,
     showPlayerCount,
+    showFxsMemory,
+    showNodeMemory,
 }: {
     threadName: SvRtPerfThreadNamesType;
     showPlayerCount: boolean;
+    showFxsMemory: boolean;
+    showNodeMemory: boolean;
 }) {
     const budgetMs = Math.round(PERF_MIN_TICK_TIME[threadName] * 1000);
     return (
@@ -292,7 +294,9 @@ function PerfSeriesLegend({
             <span className="text-muted-foreground/60">Time spent on slow ticks:</span>
             <LegendDot color={PERF_SERIES_COLORS.strained} label={`> ${budgetMs}ms (strained)`} />
             <LegendDot color={PERF_SERIES_COLORS.lagging} label={`> ${budgetMs * 2}ms (severe)`} />
-            {showPlayerCount && <LegendDot color="rgb(204, 203, 203)" label="Players" />}
+            {showPlayerCount && <LegendDot color={PERF_OVERLAY_COLORS.players} label="Players" />}
+            {showFxsMemory && <LegendDot color={PERF_OVERLAY_COLORS.fxsMemory} label="FXS Mem" />}
+            {showNodeMemory && <LegendDot color={PERF_OVERLAY_COLORS.nodeMemory} label="Node Mem" />}
         </div>
     );
 }
@@ -309,7 +313,6 @@ export default function FullPerfCard() {
     });
     const { chartSize, selectedThread, apiFailReason, apiDataAge, showPlayerCount, showFxsMemory, showNodeMemory } =
         state;
-    const isDarkMode = useIsDarkMode();
 
     const chartApi = useBackendApi<PerfChartApiResp>({
         method: 'GET',
@@ -426,7 +429,6 @@ export default function FullPerfCard() {
                             apiDataAge={apiDataAge}
                             width={chartSize.width}
                             height={chartSize.height}
-                            isDarkMode={isDarkMode}
                             showPlayerCount={showPlayerCount}
                             showFxsMemory={showFxsMemory}
                             showNodeMemory={showNodeMemory}
@@ -440,7 +442,12 @@ export default function FullPerfCard() {
                     ) : null}
                 </DebouncedResizeContainer>
             </div>
-            <PerfSeriesLegend threadName={selectedThread} showPlayerCount={showPlayerCount} />
+            <PerfSeriesLegend
+                threadName={selectedThread}
+                showPlayerCount={showPlayerCount}
+                showFxsMemory={showFxsMemory}
+                showNodeMemory={showNodeMemory}
+            />
         </div>
     );
 }

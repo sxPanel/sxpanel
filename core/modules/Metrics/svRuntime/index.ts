@@ -174,15 +174,23 @@ export default class SvRuntimeMetrics {
         if (!txCore.fxRunner.child?.isAlive) return;
 
         //Get performance data
+        const { mutex: serverMutex, pid: serverPid } = txCore.fxRunner.child;
         const netEndpoint = txDevEnv.EXT_STATS_HOST ?? txCore.fxRunner.child.netEndpoint;
         if (!netEndpoint) throw new Error(`Invalid netEndpoint: ${netEndpoint}`);
 
         const stopwatch = new TimeCounter();
         const [fetchRawPerfDataRes, fetchFxsMemoryRes] = await Promise.allSettled([
             fetchRawPerfData(netEndpoint),
-            fetchFxsMemory(txCore.fxRunner.child.pid),
+            fetchFxsMemory(serverPid),
         ]);
         const collectionTime = stopwatch.stop();
+
+        //If the server closed or restarted while collecting, this data belongs to a session already closed in the log
+        const currentChild = txCore.fxRunner.child;
+        if (!currentChild?.isAlive || currentChild.mutex !== serverMutex) {
+            console.verbose.warn('Server closed during the stats collection. Skipping this collection.');
+            return;
+        }
 
         if (fetchFxsMemoryRes.status === 'fulfilled') {
             this.lastFxsMemory = fetchFxsMemoryRes.value;

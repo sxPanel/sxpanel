@@ -7,6 +7,7 @@ export type PerfSnapType = {
     fxsMemory: number | null;
     nodeMemory: number | null;
     weightedPerf: number[];
+    tickCounts: number[]; //raw tick count per bucket
 };
 
 export type DashboardServerStatsDataType = {

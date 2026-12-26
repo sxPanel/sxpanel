@@ -1,12 +1,24 @@
-import { bisector, max, range } from 'd3-array';
+import { bisector, max } from 'd3-array';
 import { axisBottom, axisLeft, axisRight } from 'd3-axis';
 import { scaleLinear, scaleTime } from 'd3-scale';
-import { pointer, select, type BaseType, type Selection } from 'd3-selection';
-import { area, curveLinear, curveMonotoneX, curveNatural, line } from 'd3-shape';
+import { pointer, select, type Selection } from 'd3-selection';
+import { area, curveLinear, curveMonotoneX, line } from 'd3-shape';
 import { zoom, zoomIdentity, type D3ZoomEvent, type ZoomTransform } from 'd3-zoom';
 import 'd3-transition';
 import type { SvRtPerfThreadNamesType } from '@shared/otherTypes';
-import { PerfLifeSpanType, PerfSnapType, PERF_MIN_TICK_TIME, getMinTickIntervalMarker } from './chartingUtils';
+import {
+    PerfLifeSpanType,
+    PerfSnapType,
+    PERF_MIN_TICK_TIME,
+    getBucketTicketsEstimatedTime,
+    getLifespanLinePoints,
+    getMinTickIntervalMarker,
+    getPlayersAxisMax,
+    getSlowTicksAxisMax,
+    getSlowTickShare,
+    layoutRestartLabels,
+    type RestartMarkerType,
+} from './chartingUtils';
 import { throttle } from 'throttle-debounce';
 
 //Grafana-ish series colors, shared with the legend in FullPerfCard
@@ -16,14 +28,19 @@ export const PERF_SERIES_COLORS = {
     lagging: '#ef4444',
 } as const;
 
+//Overlay series colors, shared with the legend in FullPerfCard
+export const PERF_OVERLAY_COLORS = {
+    players: 'hsl(var(--foreground) / 0.8)',
+    fxsMemory: '#a78bfa',
+    nodeMemory: '#22d3ee',
+} as const;
+
+//NOTE: using the theme variables instead of checking for dark mode, as the actual background color comes from
+// them, and the `light` theme might not have its own palette - which would result in black text on black.
+const themeColor = (name: string, opacity = 1) => `hsl(var(--${name}) / ${opacity})`;
+
 //Helpers
 const translate = (x: number, y: number) => `translate(${x}, ${y})`;
-
-type AugmentedLifespanType = PerfLifeSpanType & {
-    lifespanStartX: number;
-    lifespanEndX: number;
-    lifespanWidth: number;
-};
 
 type drawFullPerfChartProps = {
     svgRef: SVGElement;
@@ -39,7 +56,6 @@ type drawFullPerfChartProps = {
         left: number;
         axis: number;
     };
-    isDarkMode: boolean;
     threadName: SvRtPerfThreadNamesType;
     boundaries: (string | number)[];
     dataStart: Date;
@@ -56,7 +72,6 @@ export default function drawFullPerfChart({
     setRenderError,
     size: { width, height },
     margins,
-    isDarkMode,
     threadName,
     boundaries,
     dataStart,
@@ -84,7 +99,14 @@ export default function drawFullPerfChart({
     const maxNodeMemory = max(lifespans, (lspn) => max(lspn.log, (log) => log.nodeMemory)) ?? 0;
     const hasMemoryAxis = Boolean((showFxsMemory && maxFxsMemory) || (showNodeMemory && maxNodeMemory));
     const memoryAxisExtraWidth = hasMemoryAxis && showPlayerCount ? 34 : 0;
-    margins = { ...margins, left: margins.left + memoryAxisExtraWidth };
+
+    //Reserves a row at the top for the restart labels, so they don't cover the data
+    const restartLabelsHeight = lifespans.some((lspn) => lspn.closeReason) ? 18 : 0;
+    margins = {
+        ...margins,
+        top: margins.top + restartLabelsHeight,
+        left: margins.left + memoryAxisExtraWidth + (hasMemoryAxis ? 10 : 0), //memory labels are wider
+    };
 
     //Setup
     const drawableAreaHeight = height - margins.top - margins.bottom;
@@ -96,7 +118,7 @@ export default function drawFullPerfChart({
         .attr('x', 0)
         .attr('y', margins.top)
         .attr('width', drawableAreaWidth)
-        .attr('height', height);
+        .attr('height', height - margins.top);
 
     //Gradient defs for the tick-duration series (Grafana/dashboard-style faded area fills)
     const gradientDefs = svg.append('defs');
@@ -113,15 +135,17 @@ export default function drawFullPerfChart({
     }
 
     //Shared muted styling for all d3 axes (no domain line, no tick marks, small muted labels)
-    const axisTextColor = isDarkMode ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.5)';
     const styleAxis = (g: Selection<SVGGElement, any, any, any>) => {
         g.select('.domain').remove();
         g.selectAll('.tick line').remove();
         g.selectAll<SVGTextElement, unknown>('.tick text')
-            .attr('fill', axisTextColor)
+            .style('fill', themeColor('muted-foreground'))
             .attr('font-size', 10)
             .attr('font-family', 'inherit');
     };
+
+    //Drawn before the chart group so it stays behind the data
+    const restartsGroup = svg.append('g').attr('class', 'restarts').attr('transform', translate(margins.left, 0));
 
     const chartGroup = svg
         .append('g')
@@ -131,7 +155,7 @@ export default function drawFullPerfChart({
     //Fixed Scales
     const timeScale = scaleTime().domain([dataStart, dataEnd]).range([0, drawableAreaWidth]);
 
-    // Series: % of time spent on ticks OVER the thread's budget. The healthy
+    // Series: % of real time spent on ticks OVER the thread's budget. The healthy
     // majority is intentionally not drawn — an always-full fill hides the spikes.
     const tickBudget = PERF_MIN_TICK_TIME[threadName];
     const budgetMarker = getMinTickIntervalMarker(boundaries, tickBudget);
@@ -143,29 +167,23 @@ export default function drawFullPerfChart({
         budget2xIdx = Math.min(boundaries.length - 2, Math.floor(boundaries.length * 0.75));
     }
 
-    const sumBucketRange = (perf: number[], from: number, to: number) => {
-        let sum = 0;
-        for (let i = from; i <= to && i < perf.length; i++) {
-            sum += perf[i];
-        }
-        return Math.min(sum, 1);
-    };
+    const bucketTimes = getBucketTicketsEstimatedTime(boundaries);
 
     //Strained is a superset of lagging (all over-budget time), so lagging draws on top of it
     const seriesDefs = [
         {
             name: 'strained',
             color: PERF_SERIES_COLORS.strained,
-            getValue: (snap: PerfSnapType) => sumBucketRange(snap.weightedPerf, budgetIdx + 1, boundaries.length - 1),
+            getValue: (snap: PerfSnapType) => getSlowTickShare(snap, bucketTimes, budgetIdx + 1, tickBudget),
         },
         {
             name: 'lagging',
             color: PERF_SERIES_COLORS.lagging,
-            getValue: (snap: PerfSnapType) => sumBucketRange(snap.weightedPerf, budget2xIdx + 1, boundaries.length - 1),
+            getValue: (snap: PerfSnapType) => getSlowTickShare(snap, bucketTimes, budget2xIdx + 1, tickBudget),
         },
     ];
 
-    //Auto-scale the y axis to the worst spike (with a 2% floor so a healthy server isn't just noise)
+    //Auto-scale the y axis to the worst spike (with a floor so a healthy server isn't just noise)
     let maxSeriesVal = 0;
     for (const lspn of lifespans) {
         for (const snap of lspn.log) {
@@ -173,15 +191,15 @@ export default function drawFullPerfChart({
             if (v > maxSeriesVal) maxSeriesVal = v;
         }
     }
-    const yMax = Math.min(Math.max(maxSeriesVal * 1.15, 0.02), 1);
-    const pctScale = scaleLinear([0, yMax], [height - margins.bottom, margins.top]);
+    const pctScale = scaleLinear([0, getSlowTicksAxisMax(maxSeriesVal)], [height - margins.bottom, margins.top]);
 
     //Line Scales
-    const maxPlayers = max(lifespans, (lspn) => max(lspn.log, (log) => log.players))!;
-    const maxPlayersDomain = Math.ceil((maxPlayers + 1) / 5) * 5;
+    const maxPlayers = max(lifespans, (lspn) => max(lspn.log, (log) => log.players)) ?? 0;
+    const maxPlayersDomain = getPlayersAxisMax(maxPlayers);
     const lineScalesRange = [height - margins.bottom, margins.top];
     const playersScale = scaleLinear([0, maxPlayersDomain], lineScalesRange);
-    const memoryScale = scaleLinear([0, Math.max(maxFxsMemory, maxNodeMemory) || 1], lineScalesRange);
+    const maxShownMemory = Math.max(showFxsMemory ? maxFxsMemory : 0, showNodeMemory ? maxNodeMemory : 0);
+    const memoryScale = scaleLinear([0, maxShownMemory * 1.1 || 1], lineScalesRange);
 
     //Axis
     const timeAxisTicksScale = scaleLinear([382, 1350], [7, 16]);
@@ -202,10 +220,9 @@ export default function drawFullPerfChart({
         .call(pctAxis)
         .call(styleAxis);
 
-    const playersAxisTickValues = maxPlayersDomain <= 7 ? range(maxPlayersDomain + 1) : null;
     const playersAxis = axisLeft(playersScale)
         .tickFormat((t) => t.toString())
-        .tickValues(playersAxisTickValues as any); //integer values only
+        .ticks(5); //always integers, due to the minimum axis size
     if (showPlayerCount) {
         svg.append('g')
             .attr('class', 'players-axis')
@@ -217,7 +234,12 @@ export default function drawFullPerfChart({
     if (hasMemoryAxis) {
         //Docked to the left of the players axis (if shown) instead of stacking on top of it
         const memoryAxisX = margins.left - margins.axis - memoryAxisExtraWidth;
-        const memoryAxis = axisLeft(memoryScale).tickFormat((t) => t.toString() + ' MB');
+        //Large values in GB, otherwise the labels don't fit the margin
+        const [, memoryDomainMax] = memoryScale.domain();
+        const [unitName, unitSize] = memoryDomainMax >= 1000 ? ['GB', 1024] : ['MB', 1];
+        const memoryAxis = axisLeft(scaleLinear([0, memoryDomainMax / unitSize], lineScalesRange))
+            .ticks(5)
+            .tickFormat((t) => `${t} ${unitName}`);
         svg.append('g')
             .attr('class', 'memory-axis')
             .attr('transform', translate(memoryAxisX, 0))
@@ -237,15 +259,14 @@ export default function drawFullPerfChart({
 
         for (const lifespan of lifespans) {
             const { log } = lifespan;
-            if (log.length < 2) continue; //area needs at least 2 points to draw anything
-
-            const lifespanStartX = lifespan.bootTime ? timeScale(lifespan.bootTime) : timeScale(log[0].start);
-            const lifespanEndX = lifespan.closeTime ? timeScale(lifespan.closeTime) : timeScale(log.at(-1)!.end);
+            const lifespanStartX = timeScale(log[0].start);
+            const lifespanEndX = timeScale(log.at(-1)!.end);
             if (lifespanEndX < 0 || lifespanStartX > drawableAreaWidth) continue;
             snapshotsDrawn.push(...log);
+            const linePoints = getLifespanLinePoints(log);
 
             //Grafana-style: sharp linear segments, with point dots when spacing allows
-            const avgPointSpacing = (lifespanEndX - lifespanStartX) / Math.max(log.length - 1, 1);
+            const avgPointSpacing = (lifespanEndX - lifespanStartX) / log.length;
             const drawDots = avgPointSpacing >= 14;
             const isPointVisible = (d: PerfSnapType) => {
                 const x = timeScale(d.end);
@@ -268,7 +289,7 @@ export default function drawFullPerfChart({
                     .append('path')
                     .attr('class', `perf-area-${def.name}`)
                     .attr('fill', `url(#perf-area-gradient-${def.name})`)
-                    .attr('d', areaGenerator(log));
+                    .attr('d', areaGenerator(linePoints));
                 lifespanGroup
                     .append('path')
                     .attr('class', `perf-line-${def.name}`)
@@ -277,7 +298,7 @@ export default function drawFullPerfChart({
                     .attr('stroke-width', 1.5)
                     .attr('stroke-linejoin', 'round')
                     .attr('stroke-linecap', 'round')
-                    .attr('d', lineGenerator(log));
+                    .attr('d', lineGenerator(linePoints));
                 if (drawDots) {
                     lifespanGroup
                         .append('g')
@@ -295,151 +316,129 @@ export default function drawFullPerfChart({
     };
     drawPerfSeries();
 
-    const prepareLifespanDataItem = (d: PerfLifeSpanType): AugmentedLifespanType[] => {
-        const lifespanStartX = d.bootTime ? timeScale(d.bootTime) : timeScale(d.log[0].start);
-        const lifespanEndX = d.closeTime ? timeScale(d.closeTime) : timeScale(d.log.at(-1)!.end);
-        const lifespanWidth = lifespanEndX - lifespanStartX;
-        if (lifespanWidth < 5 || lifespanEndX < 0 + margins.left || lifespanStartX > drawableAreaWidth + margins.left) {
-            return [];
-        }
-
-        return [
-            {
-                ...d,
-                lifespanStartX,
-                lifespanEndX,
-                lifespanWidth,
-            },
-        ];
+    //Overlay lines, rendered on top of the perf series
+    type OverlayLineDef = {
+        name: string;
+        color: string;
+        getY: (snap: PerfSnapType) => number | null;
+        isDashed?: boolean;
+        hasHalo?: boolean;
     };
+    const overlayDefs: OverlayLineDef[] = [];
+    if (showFxsMemory && maxFxsMemory) {
+        overlayDefs.push({
+            name: 'fxsmem',
+            color: PERF_OVERLAY_COLORS.fxsMemory,
+            getY: (d) => (d.fxsMemory === null ? null : memoryScale(d.fxsMemory)),
+            isDashed: true,
+        });
+    }
+    if (showNodeMemory && maxNodeMemory) {
+        overlayDefs.push({
+            name: 'nodemem',
+            color: PERF_OVERLAY_COLORS.nodeMemory,
+            getY: (d) => (d.nodeMemory === null ? null : memoryScale(d.nodeMemory)),
+            isDashed: true,
+        });
+    }
+    if (showPlayerCount) {
+        overlayDefs.push({
+            name: 'players',
+            color: PERF_OVERLAY_COLORS.players,
+            getY: (d) => playersScale(d.players),
+            hasHalo: true,
+        });
+    }
 
-    const drawLifespan = (lifespanGSel: Selection<BaseType | SVGGElement, PerfLifeSpanType, SVGElement, unknown>) => {
-        // Close Reason
-        lifespanGSel
-            .selectAll('text.closeReason')
-            .data(prepareLifespanDataItem)
-            .join('text')
-            .attr('class', 'closeReason')
-            .attr('x', (d) => d.lifespanEndX)
-            .attr('y', 0)
-            .attr('dy', 6)
-            .attr('text-anchor', 'end')
-            .attr('dominant-baseline', 'baseline')
-            .attr('font-size', 12)
-            .attr('fill', 'rgba(255, 255, 255, 0.75)')
-            .attr('transform', (d) => `rotate(-90, ${d.lifespanEndX}, 12)`)
-            .attr('letter-spacing', '2px')
-            .text((d) => d.closeReason ?? '');
-
-        //FXServer memory
-        if (showFxsMemory && maxFxsMemory) {
-            const fxsMemoryLineGenerator = line<PerfSnapType>()
-                .defined((d) => d.fxsMemory !== null)
-                .x((d) => timeScale(d.end))
-                .y((d) => memoryScale(d.fxsMemory as number))
-                .curve(curveNatural);
-            lifespanGSel
-                .selectAll('path.fxsmem-line')
-                .data(prepareLifespanDataItem)
-                .join('path')
-                .attr('class', 'fxsmem-line')
-                .each((d, i, nodes) => {
-                    select(nodes[i])
-                        .attr('fill', 'none')
-                        .attr('opacity', 0.75)
-                        .attr('stroke-dasharray', '4 6')
-                        .attr('stroke-linejoin', 'round')
-                        .attr('stroke-linecap', 'round')
-                        .attr('stroke', '#a78bfa')
-                        .attr('stroke-width', 1.5)
-                        .attr('d', fxsMemoryLineGenerator(d.log));
-                });
-        }
-
-        //Node memory
-        if (showNodeMemory && maxNodeMemory) {
-            const nodeMemoryLineGenerator = line<PerfSnapType>()
-                .defined((d) => d.nodeMemory !== null)
-                .x((d) => timeScale(d.end))
-                .y((d) => memoryScale(d.nodeMemory as number))
-                .curve(curveNatural);
-            lifespanGSel
-                .selectAll('path.nodemem-line')
-                .data(prepareLifespanDataItem)
-                .join('path')
-                .attr('class', 'nodemem-line')
-                .each((d, i, nodes) => {
-                    select(nodes[i])
-                        .attr('fill', 'none')
-                        .attr('opacity', 0.75)
-                        .attr('stroke-dasharray', '4 6')
-                        .attr('stroke-linejoin', 'round')
-                        .attr('stroke-linecap', 'round')
-                        .attr('stroke', '#22d3ee')
-                        .attr('stroke-width', 1.5)
-                        .attr('d', nodeMemoryLineGenerator(d.log));
-                });
-        }
-
-        //Player lines
-        const playerLineGenerator = line<PerfSnapType>(
-            (d) => timeScale(d.end),
-            (d) => playersScale(d.players),
-        );
-        if (maxPlayers <= 20) {
-            //NOTE: curveNatural (cubic spline) can overshoot past the actual data points
-            //to stay smooth, which made the line dip below 0 players around sharp spikes.
-            //curveMonotoneX stays smooth but never overshoots past neighboring points.
-            playerLineGenerator.curve(curveMonotoneX);
-        }
-        if (showPlayerCount) {
-            lifespanGSel
-                .selectAll('path.players-line-bg')
-                .data(prepareLifespanDataItem)
-                .join('path')
-                .attr('class', 'players-line-bg')
-                .each((d, i, nodes) => {
-                    select(nodes[i])
+    const overlaysContainer = chartGroup.append('g').attr('class', 'overlays-container');
+    const drawOverlays = () => {
+        overlaysContainer.selectAll('*').remove();
+        for (const { log } of lifespans) {
+            if (timeScale(log.at(-1)!.end) < 0 || timeScale(log[0].start) > drawableAreaWidth) continue;
+            const linePoints = getLifespanLinePoints(log);
+            for (const def of overlayDefs) {
+                //NOTE: curveNatural (cubic spline) can overshoot past the actual data points, which made the
+                //lines dip below 0 around sharp changes. curveMonotoneX is smooth but never overshoots.
+                const lineGenerator = line<PerfSnapType>()
+                    .defined((d) => def.getY(d) !== null)
+                    .x((d) => timeScale(d.end))
+                    .y((d) => def.getY(d)!)
+                    .curve(maxPlayers <= 20 || def.isDashed ? curveMonotoneX : curveLinear);
+                const pathData = lineGenerator(linePoints);
+                const drawPath = (className: string, color: string, width: number) =>
+                    overlaysContainer
+                        .append('path')
+                        .attr('class', className)
                         .attr('fill', 'none')
                         .attr('stroke-linejoin', 'round')
                         .attr('stroke-linecap', 'round')
-                        .attr('stroke', 'rgba(0, 0, 0, 0.6)')
-                        .attr('stroke-width', 4)
-                        .attr('d', playerLineGenerator(d.log));
-                });
-            lifespanGSel
-                .selectAll('path.players-line')
-                .data(prepareLifespanDataItem)
-                .join('path')
-                .attr('class', 'players-line')
-                .each((d, i, nodes) => {
-                    select(nodes[i])
-                        .attr('fill', 'none')
-                        .attr('stroke-linejoin', 'round')
-                        .attr('stroke-linecap', 'round')
-                        .attr('stroke', 'rgb(204, 203, 203)')
-                        .attr('stroke-width', 2)
-                        .attr('d', playerLineGenerator(d.log));
-                });
+                        .attr('stroke-width', width)
+                        .style('stroke', color)
+                        .attr('d', pathData);
+                if (def.hasHalo) drawPath(`${def.name}-line-bg`, themeColor('card', 0.6), 4);
+                const path = drawPath(`${def.name}-line`, def.color, def.isDashed ? 1.5 : 2);
+                if (def.isDashed) path.attr('stroke-dasharray', '4 4').attr('opacity', 0.85);
+            }
         }
     };
+    drawOverlays();
 
-    // Drawing the lifespans (overlay lines, rendered on top of the stream container)
-    chartGroup.selectAll('g.lifespan').data(lifespans).join('g').attr('class', 'lifespan').call(drawLifespan);
+    //Restart markers: a line for each restart, and a row of labels at the top
+    const drawRestarts = () => {
+        restartsGroup.selectAll('*').remove();
+        const markers: RestartMarkerType[] = [];
+        for (const { closeTime, closeReason } of lifespans) {
+            if (!closeTime || !closeReason) continue;
+            const x = timeScale(closeTime);
+            if (x < 0 || x > drawableAreaWidth) continue;
+            markers.push({ x, reason: closeReason });
+        }
+
+        const styleLabel = (sel: Selection<SVGTextElement, any, any, any>) =>
+            sel.attr('font-size', 10).attr('font-family', 'inherit').style('fill', themeColor('muted-foreground'));
+        const measureNode = restartsGroup.append('text').call(styleLabel);
+        const labels = layoutRestartLabels(markers, drawableAreaWidth, (text) => {
+            return measureNode.text(text).node()!.getComputedTextLength();
+        });
+        measureNode.remove();
+
+        for (const { x } of markers) {
+            restartsGroup
+                .append('line')
+                .attr('class', 'restart-line')
+                .attr('x1', x)
+                .attr('x2', x)
+                .attr('y1', margins.top - 4)
+                .attr('y2', height - margins.bottom)
+                .attr('stroke-width', 1)
+                .attr('stroke-dasharray', '2 4')
+                .style('stroke', themeColor('muted-foreground', 0.45));
+        }
+        for (const { x, text } of labels) {
+            restartsGroup
+                .append('text')
+                .attr('class', 'restart-label')
+                .attr('x', x)
+                .attr('y', margins.top - 9)
+                .call(styleLabel)
+                .text(text);
+        }
+    };
+    drawRestarts();
 
     /**
      * Cursor
      */
-    const crosshairColor = isDarkMode ? 'rgba(255, 255, 255, 0.35)' : 'rgba(0, 0, 0, 0.35)';
+    const crosshairColor = themeColor('foreground', 0.35);
     const cursorLineVert = chartGroup
         .append('line')
         .attr('class', 'cursorLineHorz')
-        .attr('stroke', crosshairColor)
+        .style('stroke', crosshairColor)
         .attr('stroke-width', 1);
     const cursorLineHorz = chartGroup
         .append('line')
         .attr('class', 'cursorLineHorz')
-        .attr('stroke', crosshairColor)
+        .style('stroke', crosshairColor)
         .attr('stroke-width', 1)
         .attr('stroke-dasharray', '3 3');
     const cursorDot = chartGroup
@@ -512,7 +511,11 @@ export default function drawFullPerfChart({
         };
 
         // Draw cursor
-        cursorLineVert.attr('x1', pointData.x).attr('y1', 0).attr('x2', pointData.x).attr('y2', drawableAreaHeight);
+        cursorLineVert
+            .attr('x1', pointData.x)
+            .attr('y1', margins.top)
+            .attr('x2', pointData.x)
+            .attr('y2', height - margins.bottom);
         cursorLineHorz.attr('x1', 0).attr('y1', pointData.y).attr('x2', drawableAreaWidth).attr('y2', pointData.y);
         cursorDot.attr('cx', pointData.x).attr('cy', pointData.y);
 
@@ -543,7 +546,7 @@ export default function drawFullPerfChart({
     chartGroup
         .append('rect')
         .attr('x', 0)
-        .attr('y', 0)
+        .attr('y', margins.top)
         .attr('width', drawableAreaWidth)
         .attr('height', drawableAreaHeight)
         .attr('fill', 'transparent')
@@ -572,9 +575,9 @@ export default function drawFullPerfChart({
      * Pan arrows
      */
     const arrowSize = 24;
-    const arrowPadY = drawableAreaHeight / 2;
-    const arrowColor = isDarkMode ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.2)';
-    const arrowHoverColor = isDarkMode ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.4)';
+    const arrowPadY = margins.top + drawableAreaHeight / 2;
+    const arrowColor = themeColor('foreground', 0.25);
+    const arrowHoverColor = themeColor('foreground', 0.5);
 
     const leftArrow = svg
         .append('g')
@@ -585,13 +588,13 @@ export default function drawFullPerfChart({
     leftArrow
         .append('polygon')
         .attr('points', `0,0 ${arrowSize},${-arrowSize / 2} ${arrowSize},${arrowSize / 2}`)
-        .attr('fill', arrowColor);
+        .style('fill', arrowColor);
     leftArrow
         .on('mouseenter', function () {
-            select(this).select('polygon').attr('fill', arrowHoverColor);
+            select(this).select('polygon').style('fill', arrowHoverColor);
         })
         .on('mouseleave', function () {
-            select(this).select('polygon').attr('fill', arrowColor);
+            select(this).select('polygon').style('fill', arrowColor);
         });
 
     const rightArrow = svg
@@ -603,13 +606,13 @@ export default function drawFullPerfChart({
     rightArrow
         .append('polygon')
         .attr('points', `${arrowSize},0 0,${-arrowSize / 2} 0,${arrowSize / 2}`)
-        .attr('fill', arrowColor);
+        .style('fill', arrowColor);
     rightArrow
         .on('mouseenter', function () {
-            select(this).select('polygon').attr('fill', arrowHoverColor);
+            select(this).select('polygon').style('fill', arrowHoverColor);
         })
         .on('mouseleave', function () {
-            select(this).select('polygon').attr('fill', arrowColor);
+            select(this).select('polygon').style('fill', arrowColor);
         });
 
     const updatePanArrows = (transform: ZoomTransform) => {
@@ -642,8 +645,8 @@ export default function drawFullPerfChart({
         timeAxisGroup.call(timeAxis).call(styleAxis);
 
         drawPerfSeries();
-        //@ts-ignore
-        chartGroup.selectAll('g.lifespan').call(drawLifespan);
+        drawOverlays();
+        drawRestarts();
 
         clearCursor();
         updatePanArrows(transform);
