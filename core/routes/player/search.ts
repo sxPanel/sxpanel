@@ -5,7 +5,8 @@ import { now } from '@lib/misc';
 import consoleFactory from '@lib/console';
 import { AuthedCtx } from '@modules/WebServer/ctxTypes';
 import cleanPlayerName from '@shared/cleanPlayerName';
-import { chain as createChain } from 'lodash-es';
+//NOTE: don't use chain from lodash-es, its methods get tree-shaken out of the bundled build
+import lodash from 'lodash';
 import Fuse from 'fuse.js';
 import { parseLaxIdsArrayInput } from '@lib/player/idUtils';
 import { TimeCounter } from '@modules/Metrics/statsUtils';
@@ -102,7 +103,7 @@ export default async function PlayerSearch(ctx: AuthedCtx) {
                 threshold: 0.3,
             });
             const filtered = fuse.search(pureName).map((x) => x.item);
-            chain = createChain(filtered);
+            chain = lodash.chain(filtered);
         } else if (searchType === 'playerNotes') {
             //Searching by player notes
             const players = chain.value();
@@ -111,7 +112,7 @@ export default async function PlayerSearch(ctx: AuthedCtx) {
                 threshold: 0.3,
             });
             const filtered = fuse.search(searchValue).map((x) => x.item);
-            chain = createChain(filtered);
+            chain = lodash.chain(filtered);
         } else if (searchType === 'playerIds') {
             //Searching by player identifiers
             const { validIds, validHwids, invalids } = parseLaxIdsArrayInput(searchValue);

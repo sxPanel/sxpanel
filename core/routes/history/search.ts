@@ -1,7 +1,8 @@
 const modulename = 'WebServer:HistorySearch';
 import consoleFactory from '@lib/console';
 import { AuthedCtx } from '@modules/WebServer/ctxTypes';
-import { chain as createChain } from 'lodash-es';
+//NOTE: don't use chain from lodash-es, its methods get tree-shaken out of the bundled build
+import lodash from 'lodash';
 import Fuse from 'fuse.js';
 import { now } from '@lib/misc';
 import { parseLaxIdsArrayInput } from '@lib/player/idUtils';
@@ -95,7 +96,7 @@ export default async function HistorySearch(ctx: AuthedCtx) {
                 threshold: 0.3,
             });
             const filtered = fuse.search(cleanId).map((x) => x.item);
-            chain = createChain(filtered);
+            chain = lodash.chain(filtered);
         } else if (searchType === 'reason') {
             //Searching by player notes
             const actions = chain.value();
@@ -104,7 +105,7 @@ export default async function HistorySearch(ctx: AuthedCtx) {
                 threshold: 0.3,
             });
             const filtered = fuse.search(searchValue).map((x) => x.item);
-            chain = createChain(filtered);
+            chain = lodash.chain(filtered);
         } else if (searchType === 'identifiers') {
             //Searching by target identifiers
             const { validIds, validHwids, invalids } = parseLaxIdsArrayInput(searchValue);
