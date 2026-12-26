@@ -3,9 +3,15 @@ import type { SvRtLogFilteredType, SvRtPerfCountsThreadType } from '@shared/othe
 import {
     formatTickBoundary,
     getBucketTicketsEstimatedTime,
+    getLifespanLinePoints,
+    getMaxPerfTimeGap,
     getMinTickIntervalMarker,
+    getPlayersAxisMax,
     getServerStatsData,
+    getSlowTicksAxisMax,
+    getSlowTickShare,
     getTimeWeightedHistogram,
+    layoutRestartLabels,
     processPerfLog,
     type PerfLifeSpanType,
 } from './chartingUtils';
@@ -500,6 +506,51 @@ suite('processPerfLog', () => {
         });
     });
 
+    suite('downsampled history', () => {
+        const hourMs = 60 * minuteMs;
+        const makeData = (ts: number) =>
+            ({ type: 'data', ts, players: 1, fxsMemory: 100, nodeMemory: 5, perf: perfData }) as const;
+
+        it('keeps 15 and 30 min snaps in the same lifespan based on their age', () => {
+            const now = initialEpoch + 40 * hourMs;
+            const perfLog: SvRtLogFilteredType = [
+                { type: 'svBoot', ts: now - 30.4 * hourMs, duration: 55 },
+                makeData(now - 30 * hourMs),
+                makeData(now - 29.5 * hourMs),
+                makeData(now - 29 * hourMs + 5 * minuteMs),
+                { type: 'svClose', ts: now - 29 * hourMs + 6 * minuteMs, reason: 'test' },
+                makeData(now - 20 * hourMs),
+                makeData(now - 20 * hourMs + 16 * minuteMs),
+            ];
+            const { lifespans } = processPerfLog(perfLog, perfProcessor, now)!;
+            expect(lifespans.map((l) => l.log.length)).toEqual([3, 2]);
+            expect(lifespans[0].log[0].start.getTime()).toBe(now - 30.4 * hourMs);
+            expect(lifespans[0].log[1].start.getTime()).toBe(now - 30 * hourMs);
+        });
+
+        it('still breaks on gaps bigger than the resolution', () => {
+            const now = initialEpoch + 40 * hourMs;
+            const perfLog = [makeData(now - 30 * hourMs), makeData(now - 29 * hourMs)];
+            expect(processPerfLog(perfLog, perfProcessor, now)!.lifespans.length).toBe(2);
+        });
+
+        it('should calculate the full uptime', () => {
+            const now = initialEpoch + 40 * hourMs;
+            const perfLog: SvRtLogFilteredType = [];
+            for (let age = 26 * hourMs; age > 12 * hourMs; age -= 16 * minuteMs) perfLog.push(makeData(now - age));
+            for (let age = 12 * hourMs; age >= 0; age -= 5 * minuteMs) perfLog.push(makeData(now - age));
+            const { lifespans } = processPerfLog(perfLog, perfProcessor, now)!;
+            expect(getServerStatsData(lifespans, 24, now).uptimePct).toBeCloseTo(100, 5);
+        });
+
+        it('increases the max gap with age', () => {
+            expect(getMaxPerfTimeGap(0)).toBe(15 * minuteMs);
+            expect(getMaxPerfTimeGap(13 * hourMs)).toBe(25 * minuteMs);
+            expect(getMaxPerfTimeGap(25 * hourMs)).toBe(40 * minuteMs);
+            expect(getMaxPerfTimeGap(500 * hourMs)).toBe(40 * minuteMs);
+        });
+    });
+
     suite('should handle filtering', () => {
         it('no lifespans if no data', () => {
             const perfLog: SvRtLogFilteredType = [
@@ -547,6 +598,7 @@ suite('getServerStatsData', () => {
         fxsMemory: null,
         nodeMemory: null,
         weightedPerf: [],
+        tickCounts: [],
     });
 
     const makeLifespan = (
@@ -656,5 +708,144 @@ suite('getServerStatsData', () => {
         // windowStart = now - 1h. Snap goes from -90min to -30min.
         // Within window: windowStart(-60min) to -30min = 30min. So 30/60 = 50%
         expect(result.uptimePct).toBeCloseTo(50, 0);
+    });
+});
+
+suite('getSlowTickShare', () => {
+    const bucketTimes = [0.001, 0.06, 0.3];
+    const makeSnap = (seconds: number, tickCounts: number[]) => ({
+        start: new Date(0),
+        end: new Date(seconds * 1000),
+        tickCounts,
+    });
+
+    it('is relative to real time, not to the time spent processing', () => {
+        //single 300ms hitch during 60s of an idle server
+        const snap = makeSnap(60, [1199, 0, 1]);
+        expect(getSlowTickShare(snap, bucketTimes, 1, 0.05)).toBeCloseTo(0.3 / 60, 5);
+    });
+
+    it('shows a fully overloaded server as such', () => {
+        const snap = makeSnap(300, [0, 0, 1000]);
+        expect(getSlowTickShare(snap, bucketTimes, 1, 0.05)).toBe(1);
+    });
+
+    it('only counts from the requested bucket', () => {
+        const snap = makeSnap(60, [500, 100, 10]);
+        expect(getSlowTickShare(snap, bucketTimes, 1, 0.05)).toBeCloseTo(9 / 60, 5);
+        expect(getSlowTickShare(snap, bucketTimes, 2, 0.05)).toBeCloseTo(3 / 60, 5);
+    });
+
+    it('is not inflated when the ticks cover more than the snap duration', () => {
+        //1h of ticks in a snap with the default start of 1 min ago
+        const snap = makeSnap(60, [71_990, 0, 10]);
+        expect(getSlowTickShare(snap, bucketTimes, 1, 0.05)).toBeCloseTo(3 / 3600, 5);
+    });
+
+    it('handles empty snaps', () => {
+        expect(getSlowTickShare(makeSnap(0, []), bucketTimes, 1, 0.05)).toBe(0);
+    });
+});
+
+suite('axis limits', () => {
+    it('should have a minimum players axis but still fit busy servers', () => {
+        expect(getPlayersAxisMax(0)).toBe(10);
+        expect(getPlayersAxisMax(3)).toBe(10);
+        expect(getPlayersAxisMax(10)).toBe(15);
+        expect(getPlayersAxisMax(200)).toBe(205);
+    });
+
+    it('should have a minimum slow ticks axis but still fit the spikes', () => {
+        expect(getSlowTicksAxisMax(0)).toBe(0.05);
+        expect(getSlowTicksAxisMax(0.01)).toBe(0.05);
+        expect(getSlowTicksAxisMax(0.4)).toBeCloseTo(0.46, 5);
+        expect(getSlowTicksAxisMax(1)).toBe(1);
+    });
+});
+
+suite('getLifespanLinePoints', () => {
+    const makeSnap = (start: number, end: number) => ({
+        start: new Date(start),
+        end: new Date(end),
+        players: 2,
+        fxsMemory: null,
+        nodeMemory: null,
+        weightedPerf: [],
+        tickCounts: [],
+    });
+
+    it('makes sessions with a single snap drawable', () => {
+        const points = getLifespanLinePoints([makeSnap(100, 200)]);
+        expect(points.map((p) => p.end.getTime())).toEqual([100, 200]);
+        expect(points.map((p) => p.players)).toEqual([2, 2]);
+    });
+
+    it('does not change the source log', () => {
+        const log = [makeSnap(100, 200), makeSnap(200, 300)];
+        expect(getLifespanLinePoints(log).length).toBe(3);
+        expect(log.length).toBe(2);
+        expect(log[0].end.getTime()).toBe(200);
+        expect(getLifespanLinePoints([])).toEqual([]);
+    });
+});
+
+suite('layoutRestartLabels', () => {
+    const measureText = (text: string) => text.length * 5;
+    const layout = (markers: [number, string][], width = 1000) =>
+        layoutRestartLabels(
+            markers.map(([x, reason]) => ({ x, reason })),
+            width,
+            measureText,
+        );
+
+    it('keeps labels that fit', () => {
+        const result = layout([
+            [10, 'admin request'],
+            [300, 'scheduled restart'],
+        ]);
+        expect(result.map((l) => [l.x, l.text])).toEqual([
+            [10, 'admin request'],
+            [300, 'scheduled restart'],
+        ]);
+    });
+
+    it('merges the ones that overlap', () => {
+        const sameReason = layout([
+            [10, 'admin request'],
+            [30, 'admin request'],
+        ]);
+        expect(sameReason.map((l) => l.text)).toEqual(['admin request ×2']);
+        const mixed = layout([
+            [10, 'admin request'],
+            [30, 'crash'],
+        ]);
+        expect(mixed.map((l) => l.text)).toEqual(['2 restarts']);
+    });
+
+    it('never overlaps nor overflows, and accounts for every restart', () => {
+        const markers: [number, string][] = [];
+        for (let i = 0; i < 60; i++) {
+            markers.push([(i * 137) % 600, i % 7 ? 'admin request' : 'scheduled restart at 12:00']);
+        }
+        const result = layout(markers, 600);
+        expect(result.reduce((acc, l) => acc + l.count, 0)).toBe(60);
+        for (const [i, label] of result.entries()) {
+            expect(label.x).toBeGreaterThanOrEqual(0);
+            expect(label.x + label.width).toBeLessThanOrEqual(600);
+            if (i > 0) expect(label.x).toBeGreaterThan(result[i - 1].x + result[i - 1].width);
+        }
+    });
+
+    it('moves labels back inside the chart, merging if required', () => {
+        expect(layout([[990, 'admin request']])[0].x).toBe(935);
+        const merged = layout([
+            [900, 'admin request'],
+            [990, 'admin request'],
+        ]);
+        expect(merged.map((l) => l.count)).toEqual([2]);
+    });
+
+    it('handles no restarts', () => {
+        expect(layout([])).toEqual([]);
     });
 });

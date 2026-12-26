@@ -1,6 +1,7 @@
 import type { SvRtLogFilteredType, SvRtPerfCountsThreadType, SvRtPerfThreadNamesType } from '@shared/otherTypes';
 import { quantile } from 'd3-array';
 import { interpolateRdYlGn } from 'd3-scale-chromatic';
+import { STATS_INITIAL_RESOLUTION, STATS_RESOLUTION_TABLE } from '@shared/svRuntimeResolution';
 import type { PerfSnapType } from './dashboardTypes';
 
 export type { PerfSnapType } from './dashboardTypes';
@@ -149,6 +150,91 @@ export const getTimeWeightedHistogram = (bucketCounts: number[], bucketEstimated
 };
 
 /**
+ * Returns the share (0-1) of real time a snapshot spent on ticks from bucket `fromBucketIndex` onwards.
+ *
+ * NOTE: this is not the same as summing `weightedPerf`, which is relative to the time spent *processing* ticks.
+ * An empty server only processes for ~1s per minute, so a single 300ms hitch would show up as a ~30% spike.
+ */
+export const getSlowTickShare = (
+    snap: Pick<PerfSnapType, 'start' | 'end' | 'tickCounts'>,
+    bucketEstimatedAverageTimes: number[],
+    fromBucketIndex: number,
+    minTickInterval: number,
+) => {
+    let totalTicks = 0;
+    let slowTime = 0;
+    for (let i = 0; i < bucketEstimatedAverageTimes.length; i++) {
+        const tickCount = snap.tickCounts[i] ?? 0;
+        totalTicks += tickCount;
+        if (i >= fromBucketIndex) slowTime += tickCount * bucketEstimatedAverageTimes[i];
+    }
+
+    //The snap start is a guess when there is no previous snap, and the counters can cover way more than that,
+    //but each tick takes at least minTickInterval so that's the minimum time the snap could possibly cover.
+    const snapDuration = (snap.end.getTime() - snap.start.getTime()) / 1000;
+    const coveredTime = Math.max(snapDuration, totalTicks * minTickInterval);
+    return coveredTime > 0 ? Math.min(slowTime / coveredTime, 1) : 0;
+};
+
+/**
+ * Axis limits - the minimums prevent tiny values from being stretched to the full chart height.
+ */
+const MIN_PLAYERS_AXIS = 10;
+const MIN_SLOW_TICKS_AXIS = 0.05;
+export const getPlayersAxisMax = (maxPlayers: number) => {
+    return Math.max(MIN_PLAYERS_AXIS, Math.ceil((maxPlayers + 1) / 5) * 5);
+};
+export const getSlowTicksAxisMax = (maxShare: number) => {
+    return Math.min(Math.max(maxShare * 1.15, MIN_SLOW_TICKS_AXIS), 1);
+};
+
+/**
+ * Returns the points required to draw a lifespan as a line.
+ * Each snap describes the period between its start and end, so the first one also needs a point at its start,
+ * otherwise sessions with a single snap would not be drawn at all.
+ */
+export const getLifespanLinePoints = (log: PerfSnapType[]): PerfSnapType[] => {
+    if (!log.length) return [];
+    return [{ ...log[0], end: log[0].start }, ...log];
+};
+
+/**
+ * Lays out the restart labels in a single row, merging the ones that would overlap.
+ */
+export type RestartMarkerType = { x: number; reason: string };
+export type RestartLabelType = { x: number; width: number; text: string; count: number };
+export const layoutRestartLabels = (
+    markers: RestartMarkerType[],
+    chartWidth: number,
+    measureText: (text: string) => number,
+    minGap = 8,
+): RestartLabelType[] => {
+    const buildLabel = (group: RestartMarkerType[]) => {
+        const isSameReason = group.every((m) => m.reason === group[0].reason);
+        let text = group[0].reason;
+        if (group.length > 1) {
+            text = isSameReason ? `${text} ×${group.length}` : `${group.length} restarts`;
+        }
+        const width = measureText(text);
+        const x = Math.max(0, Math.min(group[0].x, chartWidth - width));
+        return { group, label: { x, width, text, count: group.length } };
+    };
+
+    const placed: ReturnType<typeof buildLabel>[] = [];
+    for (const marker of [...markers].sort((a, b) => a.x - b.x)) {
+        let current = buildLabel([marker]);
+        //Merging can change the label width & position, so keep going until it fits
+        for (let prev = placed.at(-1); prev; prev = placed.at(-1)) {
+            if (prev.label.x + prev.label.width + minGap <= current.label.x) break;
+            placed.pop();
+            current = buildLabel([...prev.group, ...current.group]);
+        }
+        placed.push(current);
+    }
+    return placed.map(({ label }) => label);
+};
+
+/**
  * Slicer types
  */
 export type PerfLifeSpanType = {
@@ -160,7 +246,14 @@ export type PerfLifeSpanType = {
 };
 type PerfProcessorType = (perfLog: SvRtPerfCountsThreadType) => number[];
 const minPerfTime = 60 * 1000;
-const maxPerfTimeGap = 15 * 60 * 1000; //15 minutes
+/**
+ * Returns the max time between two snaps before considering that there is data missing between them.
+ * Old snaps are downsampled, so the time between them depends on their age.
+ */
+export const getMaxPerfTimeGap = (age: number) => {
+    const tier = STATS_RESOLUTION_TABLE.find(({ maxAge }) => age <= maxAge) ?? STATS_RESOLUTION_TABLE.at(-1)!;
+    return tier.resolution + 2 * STATS_INITIAL_RESOLUTION; //15 mins for recent data
+};
 const emptyPerfLifeSpan: PerfLifeSpanType = {
     bootDuration: undefined,
     closeReason: undefined,
@@ -169,11 +262,15 @@ const emptyPerfLifeSpan: PerfLifeSpanType = {
 
 /**
  * Slices the log into groups representing server lifespan.
+ * The `now` is used to know how much the data was downsampled, defaults to the last log entry.
  */
-export const processPerfLog = (perfLog: SvRtLogFilteredType, perfProcessor: PerfProcessorType) => {
+export const processPerfLog = (perfLog: SvRtLogFilteredType, perfProcessor: PerfProcessorType, now?: number) => {
     if (!Array.isArray(perfLog) || perfLog.length === 0) {
         return undefined;
     }
+
+    const refTs = now ?? perfLog.at(-1)!.ts;
+    const isGapAcceptable = (fromTs: number, toTs: number) => toTs - fromTs <= getMaxPerfTimeGap(refTs - fromTs);
 
     let dataStart: Date | undefined;
     let dataEnd: Date | undefined;
@@ -208,13 +305,12 @@ export const processPerfLog = (perfLog: SvRtLogFilteredType, perfProcessor: Perf
                 continue;
             }
 
-            const minAcceptableStartTs = currEntry.ts - maxPerfTimeGap;
             const lastData = hasDataLogStarted ? currentLifespan.log.at(-1) : undefined;
             let perfStartTs = currEntry.ts - minPerfTime;
             if (lastData) {
                 const lastDataEndTs = lastData.end.getTime();
                 //check if the last data entry is too old
-                if (lastDataEndTs >= minAcceptableStartTs) {
+                if (isGapAcceptable(lastDataEndTs, currEntry.ts)) {
                     perfStartTs = lastDataEndTs;
                 } else {
                     lifespans.push(currentLifespan);
@@ -223,7 +319,7 @@ export const processPerfLog = (perfLog: SvRtLogFilteredType, perfProcessor: Perf
             } else if (currentLifespan.bootTime) {
                 const currentLifespanBootTs = currentLifespan.bootTime.getTime();
                 // if the boot is too old, reset the lifespan
-                if (currentLifespanBootTs >= minAcceptableStartTs) {
+                if (isGapAcceptable(currentLifespanBootTs, currEntry.ts)) {
                     perfStartTs = currentLifespanBootTs;
                 } else {
                     currentLifespan = structuredClone(emptyPerfLifeSpan);
@@ -241,6 +337,7 @@ export const processPerfLog = (perfLog: SvRtLogFilteredType, perfProcessor: Perf
                 fxsMemory: currEntry.fxsMemory,
                 nodeMemory: currEntry.nodeMemory,
                 weightedPerf: perfProcessor(currEntry.perf),
+                tickCounts: currEntry.perf.buckets,
             });
         }
     }
