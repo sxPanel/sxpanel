@@ -121,15 +121,19 @@ export default class WhitelistDao {
             .value();
     }
 
+    /**
+     * Updates an application by its id.
+     * NOTE: a license is not unique here, as decided applications are kept when the player applies again.
+     */
     updateApplication(
-        license: string,
+        id: string,
         srcData: Partial<Omit<DatabaseWhitelistApplicationType, 'id' | 'license'>>,
     ): DatabaseWhitelistApplicationType {
         if ('id' in srcData || 'license' in srcData) {
             throw new Error(`cannot update id or license fields`);
         }
 
-        const appDbObj = this.chain.get('whitelistApplications').find({ license });
+        const appDbObj = this.chain.get('whitelistApplications').find({ id });
         if (!appDbObj.value()) throw new Error('Application not found in database');
         this.db.writeFlag(SavePriority.LOW);
         return appDbObj.assign(structuredClone(srcData)).cloneDeep().value();
@@ -234,17 +238,6 @@ export default class WhitelistDao {
         const ids = new Set(match.map((m) => m.id));
         this.removeManyApplications((app) => ids.has(app.id));
         return match;
-    }
-
-    updateRequest(
-        license: string,
-        srcData: Partial<Omit<DatabaseWhitelistRequestsType, 'id' | 'license'>>,
-    ): DatabaseWhitelistRequestsType {
-        const updated = this.updateApplication(license, {
-            ...srcData,
-            tsLastAttempt: srcData.tsLastAttempt ?? now(),
-        });
-        return applicationToRequest(updated);
     }
 
     registerRequest(request: Omit<DatabaseWhitelistRequestsType, 'id'>): string {

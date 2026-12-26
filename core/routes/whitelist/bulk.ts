@@ -4,6 +4,7 @@ import { parsePlayerId } from '@lib/player/idUtils';
 import type { ApiWhitelistBulkExportResp, ApiWhitelistBulkImportResp } from '@shared/whitelistApiTypes';
 import { AuthedCtx } from '@modules/WebServer/ctxTypes';
 import { DuplicateKeyError } from '@modules/Database/dbUtils';
+import { approveApplicationsByIdentifier } from '@modules/Whitelist/requestActions';
 
 export default async function WhitelistBulk(ctx: AuthedCtx) {
     if (!ctx.admin.testPermission('players.whitelist', modulename)) {
@@ -18,6 +19,7 @@ export default async function WhitelistBulk(ctx: AuthedCtx) {
             approvedBy: entry.grantedBy,
             tsApproved: entry.tsGranted,
             source: entry.source,
+            tsFirstConnect: entry.tsFirstConnect,
         }));
         return sendTypedResp({ entries });
     }
@@ -52,6 +54,7 @@ export default async function WhitelistBulk(ctx: AuthedCtx) {
                 license,
                 tsFirstConnect: typeof row.tsFirstConnect === 'number' ? row.tsFirstConnect : undefined,
             });
+            approveApplicationsByIdentifier(idlowerCased, ctx.admin.name);
             imported++;
         } catch (error) {
             if (error instanceof DuplicateKeyError) {

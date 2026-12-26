@@ -70,6 +70,7 @@ export type DatabaseWhitelistApplicationType = {
     answers?: Record<string, string>;
     playerDisplayName: string;
     playerPureName: string;
+    discordId?: string;
     discordTag?: string;
     discordAvatar?: string;
     tsCreated: number;

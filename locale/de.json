@@ -2741,7 +2741,7 @@
                 "players": {
                     "label": "Whitelisted players",
                     "short": "Players",
-                    "subtitle": "Everyone approved to join who has connected at least once."
+                    "subtitle": "Everyone approved to join, including players who have not connected yet."
                 },
                 "requests": {
                     "label": "Join requests",
@@ -2749,19 +2749,24 @@
                     "subtitle": "Players who tried to connect but are not whitelisted yet."
                 },
                 "approvals": {
-                    "label": "Pending approvals",
-                    "short": "Approvals",
-                    "subtitle": "Pre-approved identifiers consumed automatically on first connect."
+                    "label": "Approved, not joined yet",
+                    "short": "Not joined yet",
+                    "subtitle": "Already approved and free to join. They leave this list after their first connection."
                 }
             },
             "stats": {
                 "players": "Players",
                 "requests": "Requests",
-                "pending": "Pending",
+                "pending": "Not joined yet",
                 "approved_pct": "Approved %",
                 "avg_wait": "Avg wait (s)",
                 "stale_24h": "Stale 24h+",
                 "joined_7d": "Joined 7d"
+            },
+            "status": {
+                "header": "Status",
+                "approved": "Approved",
+                "not_joined": "Not joined yet"
             },
             "search_label": "Search",
             "search_players": "Search by name, identifier, or staff…",

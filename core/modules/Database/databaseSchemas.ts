@@ -79,6 +79,7 @@ export const DatabaseWhitelistApplicationSchema = z.object({
     answers: z.record(z.string(), z.string()).optional(),
     playerDisplayName: z.string(),
     playerPureName: z.string(),
+    discordId: z.string().optional(),
     discordTag: z.string().optional(),
     discordAvatar: z.string().optional(),
     tsCreated: z.number(),

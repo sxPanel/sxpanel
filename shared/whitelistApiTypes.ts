@@ -7,6 +7,8 @@ export type WhitelistEntry = {
     approvedBy: string;
     tsApproved: number;
     source?: string;
+    /** Not set when the player is approved but has not joined yet */
+    tsFirstConnect?: number;
 };
 
 export type WhitelistRequestEntry = {

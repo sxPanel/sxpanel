@@ -1120,7 +1120,7 @@ export default class DiscordBot {
         this.createWhitelistReviewThread(channelId, applicationId, license, playerName)
             .then((threadId) => {
                 if (!threadId) return;
-                txCore.database.whitelist.updateApplication(license, { discordThreadId: threadId });
+                txCore.database.whitelist.updateApplication(applicationId, { discordThreadId: threadId });
             })
             .catch((error) => {
                 console.error(`Failed to create whitelist review thread: ${emsg(error)}`);
